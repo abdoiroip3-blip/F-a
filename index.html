@@ -739,8 +739,10 @@
   #uiEditOverlay { position:fixed; inset:0; z-index:90; display:none; touch-action:none; background:rgba(0,0,0,.18); }
   body.uiEdit #uiEditOverlay { display:block; }
   body.uiEdit #zoomSlider { display:flex !important; }
-  body.uiEdit #btnNightVision { display:flex !important; }
+  #btnNightVision { display:none !important; }
   body.uiEdit .uiEditable { outline:2px dashed rgba(90,190,255,.95); outline-offset:3px; }
+  body.uiEdit #stickBase { opacity:.9 !important; }
+  body.uiEdit #chatPanel { display:flex !important; }
   body.uiEdit .uiEditable.uiSel { outline:2px solid #ffd54a; }
   body.uiEdit #hud { pointer-events:none; }
   #uiEditBar { position:fixed; top:calc(env(safe-area-inset-top,0px) + 8px); left:50%; transform:translateX(-50%); z-index:96; display:none; gap:8px; align-items:center;
@@ -770,6 +772,7 @@
 <div id="hud">
   <div class="statBox"><span class="val" id="uiSpeed">0</span></div>
   <div class="statBox"><span class="val" id="uiAlt">0</span></div>
+  <div class="statBox"><span class="val">🎯 <span id="uiKills">0</span></span></div>
 </div>
 
 <div id="groundWarning" class="hidden">⚠️ اقتراب من الأرض!</div>
@@ -893,7 +896,7 @@
     <div class="settingSection">✈️ الطيران</div>
     <div class="settingRow">
       <label>سهولة التحكم عند السرعة العالية <span id="easyCtrlLabel">0%</span></label>
-      <input type="range" id="easyCtrlSlider" min="0" max="100" value="0">
+      <input type="range" id="easyCtrlSlider" min="0" max="200" value="0">
     </div>
     <div class="settingSection">🎛️ الواجهة</div>
     <button id="openUiEdit" type="button" style="width:100%;padding:10px;margin-bottom:8px;border-radius:10px;border:1px solid #889;background:#2b3a55;color:#fff;font-size:14px;font-weight:700">🎛️ تخصيص الأزرار والواجهة</button>
@@ -1136,12 +1139,26 @@ scene.add(ambientLight);
 const skyUniforms = {
   topColor:{ value:new THREE.Color(0x4a8cd0) },
   bottomColor:{ value:new THREE.Color(0xd8e8f5) },
-  offset:{ value:0.05 }, exponent:{ value:0.82 }
+  offset:{ value:0.05 }, exponent:{ value:0.82 },
+  uSunDir:{ value:new THREE.Vector3(0,1,0) }, uSunCol:{ value:new THREE.Color(1,0.95,0.85) }, uSunAmt:{ value:0 }, uHigh:{ value:0 }
 };
 const skyMat = new THREE.ShaderMaterial({
   uniforms: skyUniforms, side: THREE.BackSide, depthWrite:false, fog:false,
   vertexShader:`varying vec3 vWP; void main(){ vec4 wp=modelMatrix*vec4(position,1.0); vWP=wp.xyz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
-  fragmentShader:`uniform vec3 topColor; uniform vec3 bottomColor; uniform float offset; uniform float exponent; varying vec3 vWP; void main(){ float h=normalize(vWP-cameraPosition).y; float t=pow(max(h+offset,0.0),exponent); gl_FragColor=vec4(mix(bottomColor,topColor,clamp(t,0.0,1.0)),1.0); }`
+  fragmentShader:`uniform vec3 topColor; uniform vec3 bottomColor; uniform float offset; uniform float exponent;
+    uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uSunAmt; uniform float uHigh; varying vec3 vWP;
+    void main(){
+      vec3 d = normalize(vWP-cameraPosition); float h = d.y; float t = pow(max(h+offset,0.0),exponent);
+      vec3 col = mix(bottomColor, topColor, clamp(t,0.0,1.0));
+      if(uHigh > .5){
+        float sd = max(dot(d, uSunDir), 0.);
+        float hor = exp(-abs(h)*8.);
+        col = mix(col, col*vec3(.86,.93,1.06), clamp(h,0.,1.)*.45);                 // سمت أعمق زرقة
+        col += uSunCol * (pow(sd,64.)*.60 + pow(sd,10.)*.20 + smoothstep(.9993,.9997,sd)*3.0) * uSunAmt; // قرص الشمس وهالتها
+        col = mix(col, mix(col, uSunCol, .38), hor * pow(sd,3.) * uSunAmt);         // وهج الأفق نحو الشمس
+        col += vec3(.05,.06,.08) * hor * .5;                                         // غبش الأفق
+      }
+      gl_FragColor = vec4(min(col, vec3(1.)), 1.0); }`
 });
 const sky = new THREE.Mesh(new THREE.SphereGeometry(6000,24,16), skyMat);
 sky.frustumCulled = false;
@@ -1275,7 +1292,7 @@ const NOISE_TEX = (function(){
   return t;
 })();
 const MAT_TERRAIN = new THREE.MeshPhongMaterial({ vertexColors:true, specular:0x000000, shininess:0, fog:false });
-MAT_TERRAIN.onBeforeCompile = sh => { sh.uniforms.uHaze = skyUniforms.bottomColor; sh.uniforms.uNz = { value: NOISE_TEX }; // تفاصيل لكل بكسل: تنوّع لون + نتوءات + صخور طبقية على المنحدرات
+MAT_TERRAIN.onBeforeCompile = sh => { sh.uniforms.uHaze = skyUniforms.bottomColor; sh.uniforms.uSunD = skyUniforms.uSunDir; sh.uniforms.uSunC = skyUniforms.uSunCol; sh.uniforms.uHi = skyUniforms.uHigh; sh.uniforms.uNz = { value: NOISE_TEX }; // تفاصيل لكل بكسل: تنوّع لون + نتوءات + صخور طبقية على المنحدرات
   sh.vertexShader = sh.vertexShader
     .replace('#include <common>', `#include <common>
 varying vec3 vWP; varying float vDst;`)
@@ -1284,7 +1301,7 @@ vWP = position; vDst = -mvPosition.z;`);
   sh.fragmentShader = sh.fragmentShader
     .replace('#include <common>', `#include <common>
 varying vec3 vWP; varying float vDst;
-uniform vec3 uHaze; uniform sampler2D uNz;
+uniform vec3 uHaze; uniform sampler2D uNz; uniform vec3 uSunD; uniform vec3 uSunC; uniform float uHi;
 float tHs(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 vec3 tVn(vec2 p){ vec2 i=floor(p), f=fract(p), u=f*f*(3.-2.*f), d=6.*f*(1.-f);
   float a=tHs(i), b=tHs(i+vec2(1.,0.)), c=tHs(i+vec2(0.,1.)), e=tHs(i+vec2(1.,1.));
@@ -1316,10 +1333,13 @@ float tHr = smoothstep(380.,560.,tAl);
 float tSw = smoothstep(560.,690.,tAl + (tf-.5)*90. + (tVr2-.5)*160.)*(1.-tRk*.6);
 vec3 tSc = vec3(.90,.93,.98)*(.82 + tn.x*.5 + tf*.2);
 vec3 tBs = mix(tGr, tRc, clamp(tRk*.85 + tHr*.9, 0., 1.));
-diffuseColor.rgb = mix(tBs, tSc, tSw);`)
+diffuseColor.rgb = mix(tBs, tSc, tSw);
+{ float tLm = dot(diffuseColor.rgb, vec3(.30,.59,.11)); diffuseColor.rgb = mix(vec3(tLm), diffuseColor.rgb, 1.-.22*uHi) * (1.-.24*uHi); } // أعلى جودة: ألوان أرض أهدأ وأغمق وأكثر طبيعية`)
     .replace('#include <fog_fragment>', `#include <fog_fragment>
-float tHk = vDst/30000.; float tHz = 1.-exp(-tHk*sqrt(tHk));
-gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze*vec3(.96,.98,1.), tHz*.9);`)
+float tHk = vDst/(30000. - 9000.*uHi); float tHz = 1.-exp(-tHk*sqrt(tHk));
+vec3 tHc = uHaze*vec3(.96,.98,1.);
+{ vec3 tD = normalize(vWP - cameraPosition); float tSd = max(dot(tD, uSunD), 0.); tHc = mix(tHc, mix(tHc, uSunC, .55), pow(tSd, 5.)*.55*uHi); } // تشتت ضوء الشمس في الغبش
+gl_FragColor.rgb = mix(gl_FragColor.rgb, tHc, tHz*.9);`)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 { vec3 gV = mat3(viewMatrix)*vec3(tn.y, 0., tn.z)*(62. + 120.*tRk); normal = normalize(normal - (gV - normal*dot(normal, gV))); }`);
 };
@@ -1942,6 +1962,14 @@ const WEATHER_PRESETS = {
 let sunBaseHeight = 900;
 let sunAngleSpd = 0.012;
 
+var qualityHigh = false;
+function applyLightQuality(){
+  const p = WEATHER_PRESETS[currentWeather]; if(!p) return;
+  const hi = qualityHigh;
+  sun.intensity = p.sunIntensity * (hi ? 1.15 : 1);
+  hemiLight.intensity = p.hemiIntensity * (hi ? 0.60 : 1);
+  ambientLight.intensity = p.ambientIntensity * (hi ? 0.70 : 1);
+}
 function applyWeather(type){
   currentWeather = type;
   const preset = WEATHER_PRESETS[type];
@@ -1959,6 +1987,7 @@ function applyWeather(type){
   hemiLight.color.setHex(preset.hemiSky);
   hemiLight.groundColor.setHex(preset.hemiGround);
   hemiLight.intensity = preset.hemiIntensity;
+  applyLightQuality();
   waterUniforms.uShallow.value.setHex(preset.waterShallow);
   waterUniforms.uDeep.value.setHex(preset.waterDeep);
   waterUniforms.uSky.value.setHex(preset.waterSky);
@@ -2157,7 +2186,7 @@ function updateActiveBreaks(dt){
   const intakeMat  = LM({ color: 0x07090b });
   const exhaustMat = LM({ color: 0x2c3138 });
   const exhaustDark = LM({ color: 0x080a0d });
-  const glassMat   = LM({ color: 0x6d8aa6, specular: 0xffffff, shininess: 120, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false });
+  const glassMat   = LM({ color: 0x7f9fbd, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
 
   /* ═══ جسم F-35: أنف طويل، جسم عريض بحواف (chine)، ذيل ضيق ═══ */
   const fuseStations = [
@@ -2344,11 +2373,6 @@ function updateActiveBreaks(dt){
   // حلقات فتحات الهواء وأنف الرادار الداكن
   const radome = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), LM({ color: 0x3a3f46 }));
   radome.scale.set(0.12,0.10,0.55); radome.position.set(0,0.02,-7.15); planeInner.add(radome);
-  // أطراف الأجنحة والذيلين داكنة
-  for(const side of [1,-1]){
-    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.10,0.05,1.1), panelDark);
-    tip.position.set(side*4.84,-0.07,-1.15); tip.rotation.y = side*0.1; planeInner.add(tip);
-  }
 
   const eots = new THREE.Mesh(new THREE.BoxGeometry(0.26,0.14,0.45), panelDark);
   eots.position.set(0,-0.18,-4.8); eots.rotation.x = -0.15;
@@ -2653,7 +2677,7 @@ const FIRE_RATE = 16;
 const MAG_SIZE = 60;
 const AMMO_RESERVE_MAX = 200;
 let magAmmo = MAG_SIZE;
-let reserveAmmo = AMMO_RESERVE_MAX;
+let reserveAmmo = Infinity; /* مخزن الذخيرة لا نهائي */
 let reloading = false;
 let reloadTimer = 0;
 const RELOAD_TIME = 2.4;
@@ -2866,6 +2890,13 @@ function updateBullets(dt){
       const d2 = segDist2(ox,oy,oz,b.px,b.py,b.pz, plane.pos.x,plane.pos.y,plane.pos.z);
       if(d2 < 3600){ b.w = true; playBulletWhiz(Math.sqrt(d2)); }
     }
+    if(b.py < 1600){ /* ارتطام الرصاص بالأرض أو الماء */
+      const gh = Math.max(terrainHeight(b.px, b.pz), WATER_LEVEL);
+      if(b.py <= gh){
+        if((b.px-plane.pos.x)**2 + (b.pz-plane.pos.z)**2 < 4e6) spawnExplosion(b.px, gh + 0.5, b.pz, 5, 0.6);
+        hideBullet(i); changed = true; continue;
+      }
+    }
     _dummy.position.set(b.px, b.py, b.pz);
     _dummy.quaternion.set(b.qx, b.qy, b.qz, b.qw);
     const sc = b.own ? 2.2 : 1.4;
@@ -2923,7 +2954,7 @@ function updateAmmoHUD(){
   const gun = document.getElementById('ammoGun');
   const flr = document.getElementById('ammoFlare');
   if(msl) msl.textContent = '🚀 ' + missileReady + '/' + missileReserve;
-  if(gun) gun.textContent = reloading ? '🔄 تعبئة...' : ('🔫 ' + magAmmo + '/' + reserveAmmo);
+  if(gun) gun.textContent = reloading ? '🔄 تعبئة...' : ('🔫 \u202D' + magAmmo + '/∞\u202C');
   if(flr) flr.textContent = '✨ ' + flareReady + '/' + flareReserve;
 }
 
@@ -3062,7 +3093,32 @@ const MSL_MAT = new THREE.MeshBasicMaterial({ color: 0xddccaa, fog: false });
 const missileMesh = new THREE.InstancedMesh(MSL_GEO, MSL_MAT, MAX_MISSILES);
 missileMesh.frustumCulled = false;
 scene.add(missileMesh);
+const missileFlameMesh = (function(){
+  const pos = [], col = [], idx = []; let off = 0;
+  function addCone(r, len, c0, c1){
+    const g = new THREE.ConeGeometry(r, len, 10, 1, true); g.translate(0, len/2, 0); g.rotateX(Math.PI/2);
+    const pa = g.attributes.position.array, ia = g.index.array;
+    for(let i=0;i<pa.length;i+=3){
+      const t = Math.min(1, Math.max(0, pa[i+2]/len));
+      pos.push(pa[i], pa[i+1], pa[i+2]);
+      col.push(c0[0]+(c1[0]-c0[0])*t, c0[1]+(c1[1]-c0[1])*t, c0[2]+(c1[2]-c0[2])*t);
+    }
+    for(let i=0;i<ia.length;i++) idx.push(ia[i] + off);
+    off += pa.length/3;
+  }
+  addCone(0.36, 1.0, [1.0,0.55,0.15], [0.25,0.03,0.0]);   // الشعلة البرتقالية الخارجية
+  addCone(0.17, 0.55, [1.0,1.0,0.85], [0.9,0.45,0.05]);    // القلب الأبيض الأصفر
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col,3));
+  g.setIndex(idx);
+  const m = new THREE.MeshBasicMaterial({ vertexColors:true, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide, fog:false });
+  const mesh = new THREE.InstancedMesh(g, m, MAX_MISSILES);
+  mesh.frustumCulled = false; scene.add(mesh);
+  return mesh;
+})();
 const missileData = new Array(MAX_MISSILES).fill(null);
+{ const hz = new THREE.Matrix4().makeScale(0,0,0); for(let i=0;i<MAX_MISSILES;i++) missileFlameMesh.setMatrixAt(i, hz); missileFlameMesh.instanceMatrix.needsUpdate = true; }
 const missileFree = [];
 for(let i=0;i<MAX_MISSILES;i++){
   missileFree.push(i);
@@ -3074,7 +3130,7 @@ missileMesh.instanceMatrix.needsUpdate = true;
 function hideMissile(idx){
   missileData[idx] = null; missileFree.push(idx);
   _dummy.position.set(0,-10000,0); _dummy.scale.set(0,0,0); _dummy.quaternion.identity();
-  _dummy.updateMatrix(); missileMesh.setMatrixAt(idx, _dummy.matrix);
+  _dummy.updateMatrix(); missileMesh.setMatrixAt(idx, _dummy.matrix); missileFlameMesh.setMatrixAt(idx, _dummy.matrix); missileFlameMesh.instanceMatrix.needsUpdate = true;
 }
 function spawnMissile(){
   if(missileFree.length === 0 || missileCooldown > 0 || missileReady <= 0) return false;
@@ -3101,7 +3157,7 @@ function spawnMissile(){
   _spawnOffset.set(wSide*5.02*PLANE_SCALE, -0.06*PLANE_SCALE, -1.2*PLANE_SCALE).applyQuaternion(plane.quat);
   _spawnStart.copy(plane.pos).add(_spawnOffset);
   _mslDir.copy(AXIS_FWD).applyQuaternion(plane.quat).normalize();
-  _mslQuat.setFromUnitVectors(_forwardZ, _mslDir);
+  _mslQuat.setFromUnitVectors(AXIS_FWD, _mslDir);
   missileData[idx] = {
     px:_spawnStart.x, py:_spawnStart.y, pz:_spawnStart.z,
     ox:_spawnStart.x, oy:_spawnStart.y, oz:_spawnStart.z,
@@ -3120,7 +3176,7 @@ function spawnRemoteMissile(px,py,pz,dx,dy,dz){
   const idx = missileFree.pop();
   const len = Math.hypot(dx,dy,dz) || 1;
   _mslDir.set(dx/len, dy/len, dz/len);
-  _mslQuat.setFromUnitVectors(_forwardZ, _mslDir);
+  _mslQuat.setFromUnitVectors(AXIS_FWD, _mslDir);
   missileData[idx] = {
     px, py, pz,
     ox:px, oy:py, oz:pz,
@@ -3309,6 +3365,7 @@ function updateMissiles(dt){
       }
     }
 
+    const _ppx = m.px, _ppy = m.py, _ppz = m.pz;
     m.px += m.vx*dt; m.py += m.vy*dt; m.pz += m.vz*dt;
 
     /* أقصى مدى 1 كم من نقطة الإطلاق */
@@ -3320,6 +3377,14 @@ function updateMissiles(dt){
       }
     }
 
+    { /* اصطدام بالأرض أو الماء */
+      const gh = Math.max(terrainHeight(m.px, m.pz), WATER_LEVEL);
+      if(m.py <= gh + 1){
+        spawnExplosion(m.px, gh + 1.5, m.pz, 36, 2.1);
+        if((m.px-plane.pos.x)**2 + (m.pz-plane.pos.z)**2 < 9e6){ try{ playExplosionSound(); }catch(e){} }
+        hideMissile(i); changed = true; continue;
+      }
+    }
     /* اصطدام بشعلة */
     let hitFlare = false;
     for(let fi=0;fi<MAX_FLARES;fi++){
@@ -3336,15 +3401,13 @@ function updateMissiles(dt){
 
     /* تصادم بالطائرة */
     if(m.own && rm && rm.alive){
-      const dx = m.px - rm.x, dy = m.py - rm.y, dz = m.pz - rm.z;
-      if(dx*dx + dy*dy + dz*dz < 48){
+      if(segDist2(_ppx,_ppy,_ppz, m.px,m.py,m.pz, rm.x,rm.y,rm.z) < 9){
         hideMissile(i); changed = true;
         onMissileHitRemote();
         continue;
       }
     } else if(!m.own && plane.alive){
-      const dx = m.px - plane.pos.x, dy = m.py - plane.pos.y, dz = m.pz - plane.pos.z;
-      if(dx*dx + dy*dy + dz*dz < 48){
+      if(segDist2(_ppx,_ppy,_ppz, m.px,m.py,m.pz, plane.pos.x,plane.pos.y,plane.pos.z) < 9){
         hideMissile(i); changed = true;
         forceBreakBothWings();
         continue;
@@ -3353,25 +3416,24 @@ function updateMissiles(dt){
 
     m.trailT -= dt;
     if(m.trailT <= 0){
-      m.trailT = 0.05;
-      try{ spawnDamageParticleAt(m.px, m.py, m.pz, false, 1.4, 1.1); }catch(e){}
+      m.trailT = 0.09;
+      try{ spawnDamageParticleAt(m.px - _mslDir.x*2.5, m.py - _mslDir.y*2.5, m.pz - _mslDir.z*2.5, false, 0.8, 0.5); }catch(e){}
     }
-    try{
-      const sp = Math.hypot(m.vx,m.vy,m.vz) || 1, bx = -m.vx/sp, by = -m.vy/sp, bz = -m.vz/sp;
-      const seg = Math.max(2, sp*dt);
-      for(let q=0;q<3;q++){
-        const d = 2.3 + (q/2)*seg;
-        spawnDamageParticleAt(m.px + bx*d, m.py + by*d, m.pz + bz*d, true, 1.7 - q*0.3, 0.035);
-      }
-    }catch(e){}
+
 
     _mslDir.set(m.vx, m.vy, m.vz).normalize();
-    _mslQuat.setFromUnitVectors(_forwardZ, _mslDir);
+    _mslQuat.setFromUnitVectors(AXIS_FWD, _mslDir);
     _dummy.position.set(m.px, m.py, m.pz);
     _dummy.quaternion.copy(_mslQuat);
     _dummy.scale.set(1,1,1);
     _dummy.updateMatrix();
     missileMesh.setMatrixAt(i, _dummy.matrix);
+    { // الشعلة خلف الصاروخ (ذيل الصاروخ يعاكس اتجاه الحركة)
+      const fl = 4.2 + Math.random()*2.2, fw = 0.9 + Math.random()*0.35;
+      _dummy.position.set(m.px - _mslDir.x*1.75, m.py - _mslDir.y*1.75, m.pz - _mslDir.z*1.75);
+      _dummy.scale.set(fw, fw, fl); _dummy.updateMatrix(); missileFlameMesh.setMatrixAt(i, _dummy.matrix);
+      missileFlameMesh.instanceMatrix.needsUpdate = true;
+    }
     changed = true;
   }
   if(changed) missileMesh.instanceMatrix.needsUpdate = true;
@@ -3415,26 +3477,34 @@ function playMissileWarn(){
     o.start(t0); o.stop(t0 + 0.25);
   }catch(e){}
 }
+let rocketNoiseBuf = null;
 function playMissileLaunchSound(){
   if(!audioReady || !audioCtx) return;
   try{
-    const t0 = audioCtx.currentTime;
-    const o1 = audioCtx.createOscillator();
-    const o2 = audioCtx.createOscillator();
-    const g = audioCtx.createGain();
-    const f = audioCtx.createBiquadFilter();
-    o1.type = 'sawtooth'; o1.frequency.setValueAtTime(180, t0);
-    o1.frequency.exponentialRampToValueAtTime(60, t0 + 0.6);
-    o2.type = 'square'; o2.frequency.setValueAtTime(90, t0);
-    o2.frequency.exponentialRampToValueAtTime(40, t0 + 0.5);
-    f.type = 'lowpass'; f.frequency.setValueAtTime(1200, t0);
-    f.frequency.exponentialRampToValueAtTime(300, t0 + 0.6);
-    g.gain.setValueAtTime(0.0001, t0);
-    g.gain.exponentialRampToValueAtTime(0.35, t0 + 0.04);
-    g.gain.exponentialRampToValueAtTime(0.12, t0 + 0.25);
-    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.7);
-    o1.connect(f); o2.connect(f); f.connect(g); g.connect(masterGain || audioCtx.destination);
-    o1.start(t0); o2.start(t0); o1.stop(t0 + 0.75); o2.stop(t0 + 0.75);
+    const t0 = audioCtx.currentTime, out = masterGain || audioCtx.destination;
+    if(!rocketNoiseBuf) rocketNoiseBuf = makePinkNoiseBuffer(3);
+    // 1) فرقعة تحرير الصاروخ من القضيب + دفعة الإشعال المنخفضة
+    const th = audioCtx.createOscillator(), thg = audioCtx.createGain();
+    th.type = 'sine'; th.frequency.setValueAtTime(120, t0); th.frequency.exponentialRampToValueAtTime(34, t0 + 0.38);
+    thg.gain.setValueAtTime(0.0001, t0); thg.gain.exponentialRampToValueAtTime(0.55, t0 + 0.02); thg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.42);
+    th.connect(thg); thg.connect(out); th.start(t0); th.stop(t0 + 0.45);
+    // 2) هدير محرك الصاروخ: ضجيج وردي يتصاعد بسرعة ثم يخفت ويبتعد
+    const rs = audioCtx.createBufferSource(); rs.buffer = rocketNoiseBuf;
+    const bp = audioCtx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.7;
+    bp.frequency.setValueAtTime(350, t0); bp.frequency.exponentialRampToValueAtTime(1500, t0 + 0.35); bp.frequency.exponentialRampToValueAtTime(650, t0 + 2.3);
+    const lp = audioCtx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.setValueAtTime(4200, t0); lp.frequency.exponentialRampToValueAtTime(900, t0 + 2.4);
+    const rg = audioCtx.createGain();
+    rg.gain.setValueAtTime(0.0001, t0); rg.gain.linearRampToValueAtTime(1.5, t0 + 0.10);
+    rg.gain.setValueAtTime(1.2, t0 + 0.7); rg.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.5);
+    rs.connect(bp); bp.connect(lp); lp.connect(rg); rg.connect(out); rs.start(t0); rs.stop(t0 + 2.6);
+    // 3) هسهسة الغاز العالية (ضجيج أبيض)
+    const n = audioCtx.sampleRate * 1.6, nb = audioCtx.createBuffer(1, n, audioCtx.sampleRate), nd = nb.getChannelData(0);
+    for(let i=0;i<n;i++) nd[i] = Math.random()*2 - 1;
+    const ns = audioCtx.createBufferSource(); ns.buffer = nb;
+    const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2600;
+    const ng = audioCtx.createGain();
+    ng.gain.setValueAtTime(0.0001, t0); ng.gain.linearRampToValueAtTime(0.16, t0 + 0.08); ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.5);
+    ns.connect(hp); hp.connect(ng); ng.connect(out); ns.start(t0); ns.stop(t0 + 1.6);
   }catch(e){}
 }
 function playFlareSound(){
@@ -3824,7 +3894,7 @@ function collectMissilePickup(p){
   if(flareReady <= 0 && flareReserve > 0 && !flareReloading){
     flareReloading = true; flareReloadT = FLARE_RELOAD_TIME * 0.5;
   }
-  reserveAmmo = Math.min(AMMO_RESERVE_MAX, reserveAmmo + 40);
+  /* المخزن لا نهائي: لا حاجة لزيادة */
   updateAmmoHUD();
   showMissileNotify();
 }
@@ -4089,8 +4159,19 @@ function rollAuthority(speed){
 
 const WORLD_HALF = MAP_HALF_M; /* 50×50 كم */
 const WORLD_OCEAN_EXTRA = 80;
+{ /* جدران مرئية تحيط بالخريطة (تظهر كشبكة زرقاء عند الاقتراب منها) */
+  const L = WORLD_HALF - 4;
+  const mkWall = (px, pz, ry, nx, nz, tx, tz) => {
+    const m = new THREE.ShaderMaterial({ transparent:true, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending, fog:false,
+      uniforms:{ uN:{ value:new THREE.Vector2(nx,nz) }, uT:{ value:new THREE.Vector2(tx,tz) } },
+      vertexShader:'varying vec3 vWP; void main(){ vec4 w = modelMatrix*vec4(position,1.); vWP = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }',
+      fragmentShader:'uniform vec2 uN; uniform vec2 uT; varying vec3 vWP; void main(){ float d = abs(dot(cameraPosition.xz - vWP.xz, uN)); float near = 1. - smoothstep(300., 4500., d); float s = dot(vWP.xz, uT); float gx = smoothstep(.94, .985, abs(fract(s/400.) - .5)*2.); float gy = smoothstep(.94, .985, abs(fract(vWP.y/400.) - .5)*2.); float g = max(gx, gy); float edge = 1. - smoothstep(6000., 9000., vWP.y); gl_FragColor = vec4(vec3(.25,.65,1.) * (.10 + g*.75) * near * edge, 1.); }' });
+    const w = new THREE.Mesh(new THREE.PlaneGeometry(2*L, 9000), m); w.position.set(px, 4450, pz); w.rotation.y = ry; w.frustumCulled = false; w.renderOrder = 4; scene.add(w);
+  };
+  mkWall(0, -L, 0, 0,1, 1,0); mkWall(0, L, 0, 0,1, 1,0); mkWall(-L, 0, Math.PI/2, 1,0, 0,1); mkWall(L, 0, Math.PI/2, 1,0, 0,1);
+}
 function clampToWorld(pos){
-  const lim = WORLD_HALF + WORLD_OCEAN_EXTRA + 5;
+  const lim = WORLD_HALF - 4; /* جدار الخريطة: لا يمكن تجاوزه */
   pos.x = clamp(pos.x, -lim, lim);
   pos.z = clamp(pos.z, -lim, lim);
 }
@@ -4207,7 +4288,8 @@ function updatePhysics(dt){
   }
 
   const controlSpeedEasy = Math.min(p.speed, EASY_CONTROL_REF_SPEED);
-  const controlSpeed = lerp(p.speed, controlSpeedEasy, easyControlAmount);
+  const controlSpeed = easyControlAmount <= 1 ? lerp(p.speed, controlSpeedEasy, easyControlAmount)
+    : Math.max(40, lerp(controlSpeedEasy, controlSpeedEasy*0.5, easyControlAmount - 1));
   brokenT = (wingLeftIntact && wingRightIntact) ? 0 : brokenT + dt;
   const brkK = Math.min(1, brokenT/20), brkS = wingLeftIntact ? -1 : 1; // brkS: جهة الجناح المكسور
   let pitchAuthMul = 1.0, rollAuthMul = 1.0, rollBias = 0, yawBias = 0;
@@ -4638,6 +4720,7 @@ function updateAtmosphere(){
   sun.target.position.copy(plane.pos); sun.target.updateMatrixWorld();
   sky.position.copy(camera.position);
   // سطح البحر يتبع الكاميرا حتى لا يظهر فراغ
+  try{ updateClouds(); }catch(e){}
   waterPlane.position.x = camera.position.x;
   waterPlane.position.z = camera.position.z;
   waterUniforms.uTime.value = elapsed;
@@ -4723,15 +4806,23 @@ const stickBase = document.getElementById('stickBase');
 const stickKnob = document.getElementById('stickKnob');
 const MAX_R = 56;
 let stickPointerId = null, stickCX = 0, stickCY = 0;
+window.__stick = { fixed:false, fx:0, fy:0, s:1, o:1 };
 function setKnob(dx,dy){ stickKnob.style.transform = `translate(${dx}px, ${dy}px)`; }
 stickZone.addEventListener('pointerdown', (e)=>{
   if(stickPointerId !== null) return;
   e.preventDefault();
-  stickPointerId = e.pointerId;
-  stickCX = e.clientX; stickCY = e.clientY;
-  stickBase.style.left = stickCX + 'px';
-  stickBase.style.top  = stickCY + 'px';
-  stickBase.style.opacity = '1';
+  const SK = window.__stick;
+  if(SK.fixed){
+    if(Math.hypot(e.clientX - SK.fx, e.clientY - SK.fy) > MAX_R*SK.s*2.2) return; /* العصا الثابتة: ابدأ اللمس عليها */
+    stickPointerId = e.pointerId; stickCX = SK.fx; stickCY = SK.fy;
+    stickBase.style.opacity = String(Math.min(1, SK.o + 0.25));
+  } else {
+    stickPointerId = e.pointerId;
+    stickCX = e.clientX; stickCY = e.clientY;
+    stickBase.style.left = stickCX + 'px';
+    stickBase.style.top  = stickCY + 'px';
+    stickBase.style.opacity = String(SK.o);
+  }
   setKnob(0,0);
   try { stickZone.setPointerCapture(e.pointerId); } catch(err){}
 });
@@ -4739,17 +4830,18 @@ stickZone.addEventListener('pointermove', (e)=>{
   if(e.pointerId !== stickPointerId) return;
   e.preventDefault();
   let dx = e.clientX - stickCX, dy = e.clientY - stickCY;
+  const RS = MAX_R * window.__stick.s;
   const len = Math.hypot(dx,dy);
-  if(len > MAX_R){ dx = dx/len*MAX_R; dy = dy/len*MAX_R; }
-  setKnob(dx,dy);
-  stick.yaw = -dx/MAX_R; stick.pitch = -dy/MAX_R;
+  if(len > RS){ dx = dx/len*RS; dy = dy/len*RS; }
+  setKnob(dx/window.__stick.s, dy/window.__stick.s);
+  stick.yaw = -dx/RS; stick.pitch = -dy/RS;
 });
 function endStick(e){
   if(e.pointerId !== stickPointerId) return;
   stickPointerId = null;
   stick.pitch = 0; stick.yaw = 0;
   setKnob(0,0);
-  stickBase.style.opacity = '0';
+  stickBase.style.opacity = window.__stick.fixed ? String(window.__stick.o*0.6) : '0';
   try { stickZone.releasePointerCapture(e.pointerId); } catch(err){}
 }
 stickZone.addEventListener('pointerup', endStick);
@@ -5083,7 +5175,77 @@ camReturnSelectEl.addEventListener('change', ()=>{
   camAutoReturn = camReturnSelectEl.value === '1';
 });
 
+/* ═══ غيوم (تظهر عند أعلى جودة فقط): مربعات مواجهة للكاميرا بدفعة رسم واحدة ═══ */
+const cloudUniforms = {
+  uTex:{ value:null }, uCenter:{ value:new THREE.Vector3() }, uSpan:{ value:18000 },
+  uLight:{ value:new THREE.Color(1.0,1.0,1.0) }, uShadow:{ value:new THREE.Color(0.58,0.64,0.74) },
+  uBright:{ value:1.0 }, uHaze: skyUniforms.bottomColor
+};
+const cloudMesh = (function(){
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const x = c.getContext('2d'); x.clearRect(0,0,128,128);
+  let seed = 7; const rnd = () => (seed = (seed*16807) % 2147483647) / 2147483647;
+  for(let i=0;i<22;i++){
+    const a = rnd()*Math.PI*2, d = Math.pow(rnd(),0.8)*34, px = 64 + Math.cos(a)*d, py = 68 + Math.sin(a)*d*0.62, r = 16 + rnd()*20;
+    const g = x.createRadialGradient(px,py,0,px,py,r);
+    g.addColorStop(0,'rgba(255,255,255,0.50)'); g.addColorStop(0.55,'rgba(255,255,255,0.26)'); g.addColorStop(1,'rgba(255,255,255,0)');
+    x.fillStyle = g; x.beginPath(); x.arc(px,py,r,0,Math.PI*2); x.fill();
+  }
+  cloudUniforms.uTex.value = new THREE.CanvasTexture(c);
+  const CL = 150, PU = 7, N = CL*PU;
+  const off = new Float32Array(N*3), size = new Float32Array(N), shade = new Float32Array(N), flip = new Float32Array(N);
+  let k = 0, sd = 12345; const r2 = () => (sd = (sd*16807) % 2147483647) / 2147483647;
+  for(let ci=0; ci<CL; ci++){
+    const cx = (r2()-0.5)*18000, cz = (r2()-0.5)*18000, cy = 1000 + Math.pow(r2(),1.4)*1500, big = 0.7 + r2()*0.9;
+    for(let p=0;p<PU;p++){
+      off[k*3] = cx + (r2()-0.5)*1500*big; off[k*3+1] = cy + (r2()-0.35)*260*big; off[k*3+2] = cz + (r2()-0.5)*1500*big;
+      size[k] = (520 + r2()*700)*big; shade[k] = r2(); flip[k] = r2() > 0.5 ? 1 : -1; k++;
+    }
+  }
+  const pl = new THREE.PlaneBufferGeometry(1,1);
+  const g = new THREE.InstancedBufferGeometry(); g.index = pl.index;
+  g.setAttribute('position', pl.attributes.position); g.setAttribute('uv', pl.attributes.uv);
+  g.setAttribute('aOff', new THREE.InstancedBufferAttribute(off,3));
+  g.setAttribute('aSize', new THREE.InstancedBufferAttribute(size,1));
+  g.setAttribute('aShade', new THREE.InstancedBufferAttribute(shade,1));
+  g.setAttribute('aFlip', new THREE.InstancedBufferAttribute(flip,1));
+  g.instanceCount = N;
+  const m = new THREE.ShaderMaterial({ uniforms:cloudUniforms, transparent:true, depthWrite:false, fog:false,
+    vertexShader:`attribute vec3 aOff; attribute float aSize; attribute float aShade; attribute float aFlip;
+      uniform vec3 uCenter; uniform float uSpan; varying vec2 vUv; varying float vShade; varying float vDist; varying float vFade;
+      void main(){
+        vec3 p = aOff; p.xz = uCenter.xz + mod(aOff.xz - uCenter.xz + uSpan*.5, uSpan) - uSpan*.5;
+        vec4 mv = viewMatrix * vec4(p,1.); vDist = length(p - cameraPosition);
+        mv.xy += position.xy * aSize;
+        vUv = vec2(aFlip > 0. ? uv.x : 1.-uv.x, uv.y); vShade = aShade;
+        vFade = smoothstep(aSize*.25, aSize*.8, vDist) * (1. - smoothstep(uSpan*.34, uSpan*.48, vDist));
+        gl_Position = projectionMatrix * mv; }`,
+    fragmentShader:`uniform sampler2D uTex; uniform vec3 uLight; uniform vec3 uShadow; uniform vec3 uHaze; uniform float uBright;
+      varying vec2 vUv; varying float vShade; varying float vDist; varying float vFade;
+      void main(){
+        float a = texture2D(uTex, vUv).a * vFade; if(a < .01) discard;
+        float h = clamp(vUv.y*.85 + vShade*.25, 0., 1.);
+        vec3 col = mix(uShadow, uLight, h) * uBright;
+        col = mix(col, uHaze, smoothstep(2500., 15000., vDist)*.55);
+        gl_FragColor = vec4(col, min(1., a*1.15)); }` });
+  const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.visible = true; mesh.renderOrder = 3;
+  scene.add(mesh); return mesh;
+})();
+function updateClouds(){
+  { // اتجاه الشمس ولونها للسماء (أعلى جودة) والغيوم
+    skyUniforms.uSunDir.value.copy(sun.position).sub(sun.target.position).normalize();
+    skyUniforms.uSunCol.value.copy(sun.color);
+    skyUniforms.uSunAmt.value = Math.min(1, sun.intensity) * (currentWeather === 'night' ? 0.5 : 1.0);
+    cloudUniforms.uLight.value.setRGB(1,1,1).lerp(sun.color, 0.45);
+  }
+  if(!cloudMesh.visible) return;
+  cloudUniforms.uCenter.value.copy(camera.position);
+  cloudUniforms.uBright.value = (currentWeather === 'night') ? 0.28 : 1.0;
+}
 function applyQuality(level){
+  cloudMesh.visible = (level === 'high' || level === 'medium');
+  skyUniforms.uHigh.value = (level === 'high') ? 1 : 0;
+  qualityHigh = (level === 'high'); applyLightQuality();
   if(level === 'half'){ renderer.setPixelRatio(0.5); buildBudget = 8; }
   else if(level === 'low'){ renderer.setPixelRatio(1.0); buildBudget = 10; }
   else if(level === 'medium'){ renderer.setPixelRatio(Math.min(devicePixelRatio||1, 1.25)); buildBudget = 14; }
@@ -5171,7 +5333,7 @@ function resetGame(){
   flareReady = 1; flareReserve = FLARE_RESERVE_MAX;
   flareReloading = false; flareReloadT = 0;
   magAmmo = MAG_SIZE;
-  reserveAmmo = AMMO_RESERVE_MAX;
+  reserveAmmo = Infinity;
   reloading = false;
   reloadTimer = 0;
   updateAmmoHUD();
@@ -5418,7 +5580,8 @@ const hpEl = document.createElement('div'); hpEl.id = 'mpHP'; hpEl.innerHTML = '
 const flashEl = document.createElement('div'); flashEl.id = 'mpFlash'; document.body.appendChild(flashEl);
 const hitMarkEl = document.createElement('div'); hitMarkEl.id = 'mpHitMark'; hitMarkEl.textContent = '✕'; document.body.appendChild(hitMarkEl);
 const MY_DMG = 5;
-let lastMyHit = 0, hitFlashT = null, hitMarkT = null;
+let lastMyHit = 0, hitFlashT = null, hitMarkT = null, myKills = 0;
+window.mpAddKill = function(){ myKills++; const e = document.getElementById('uiKills'); if(e) e.textContent = String(myKills); };
 window.mpOnDamaged = function(hp){
   hpEl.firstChild.style.transform = 'scaleX(' + Math.max(0, hp/PLAYER_MAX_HP) + ')';
   if(hp < 100){ flashEl.style.opacity = 1; clearTimeout(hitFlashT); hitFlashT = setTimeout(() => { flashEl.style.opacity = 0; }, 160); }
@@ -5839,6 +6002,7 @@ function handleState(d){
   else if(R.alive && !a){
     spawnExplosion(model.position.x, model.position.y, model.position.z, 50, 2.5);
     try{ playExplosionSound(); }catch(e){}
+    if(now - lastMyHit < 2500){ try{ window.mpAddKill(); }catch(e){} }
     toast((now - lastMyHit < 2500 ? '🎯 أسقطت ' : '💥 تحطمت طائرة ') + R.name);
     R.buf.length = 0; R.buf.push({ ts:ts, x:p[0], y:p[1], z:p[2], qx:q[0], qy:q[1], qz:q[2], qw:q[3] });
   } else if(!R.alive && a){ R.snap = true; R.buf.length = 0; R.buf.push({ ts:ts, x:p[0], y:p[1], z:p[2], qx:q[0], qy:q[1], qz:q[2], qw:q[3] }); }
@@ -6155,6 +6319,7 @@ loadPeerLib(startPeer);
 <div id="uiEditBar"><span>اسحب أي عنصر لتحريكه · اضغط عليه للتعديل</span><button type="button" class="reset" id="uiEditResetAll">إعادة الكل</button><button type="button" class="done" id="uiEditDone">تم</button></div>
 <div id="uiEditPop"><h4><span id="uiPopTitle"></span><span class="x" id="uiPopClose">✕</span></h4>
   <label>الحجم <b id="uiPopSizeV">100%</b></label><input type="range" id="uiPopSize" min="50" max="220" value="100">
+  <div id="uiPopWRow"><label>العرض <b id="uiPopWV">100%</b></label><input type="range" id="uiPopW" min="40" max="300" value="100"></div>
   <label>الشفافية <b id="uiPopOpV">100%</b></label><input type="range" id="uiPopOp" min="15" max="100" value="100">
   <button type="button" id="uiPopReset">إعادة ضبط هذا العنصر</button></div>
 <script>
@@ -6162,24 +6327,33 @@ loadPeerLib(startPeer);
   const ITEMS = [
     ['hud','عدادات السرعة والارتفاع'],['btnSettings','زر الإعدادات'],['speedSlider','مقبض السرعة'],['zoomSlider','شريط التكبير'],
     ['fuelWrap','شريط الوقود'],['ammoHUD','عداد الذخيرة'],['btnFire','زر النار'],['btnMissile','زر الصاروخ'],
-    ['btnFlare','زر الشعلات'],['btnView','زر الكاميرا'],['btnNightVision','زر الرؤية الليلية'],['btnChat','زر الشات']
+    ['btnFlare','زر الشعلات'],['btnView','زر الكاميرا'],['btnChat','زر الشات'],['chatPanel','قائمة الشات'],['stickBase','عصا التحكم']
   ];
   const KEY = 'uiLayoutV1';
   let cfg = {};
   try{ cfg = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; }catch(e){ cfg = {}; }
   const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(cfg)); }catch(e){} };
-  const get = id => cfg[id] || (cfg[id] = { x:0, y:0, s:1, o:1 });
+  const get = id => cfg[id] || (cfg[id] = (id === 'stickBase' ? { fx:Math.round(innerWidth*0.12), fy:Math.round(innerHeight*0.66), s:1, o:1, fixed:false } : { x:0, y:0, s:1, o:1, w:1 }));
   function apply(id){
     const el = document.getElementById(id); if(!el) return;
-    const c = cfg[id]; if(!c){ el.style.translate = ''; el.style.scale = ''; el.style.opacity = ''; return; }
+    const c = cfg[id];
+    if(id === 'stickBase'){
+      const S = window.__stick;
+      if(!c){ S.fixed = false; S.s = 1; S.o = 1; el.style.transform = ''; if(!document.body.classList.contains('uiEdit')) el.style.opacity = '0'; return; }
+      S.fixed = false; S.s = c.s; S.o = c.o;
+      el.style.transform = 'translate(-50%,-50%) scale(' + c.s + ')';
+      if(!document.body.classList.contains('uiEdit')) el.style.opacity = '0';
+      return;
+    }
+    if(!c){ el.style.translate = ''; el.style.scale = ''; el.style.opacity = ''; return; }
     el.style.translate = c.x + 'px ' + c.y + 'px';
-    el.style.scale = String(c.s);
+    el.style.scale = (c.w && c.w !== 1) ? ((c.s*c.w) + ' ' + c.s) : String(c.s);
     el.style.opacity = c.o >= 0.999 ? '' : String(c.o);
   }
   ITEMS.forEach(([id]) => apply(id));
 
   const overlay = document.getElementById('uiEditOverlay'), pop = document.getElementById('uiEditPop');
-  const sizeIn = document.getElementById('uiPopSize'), opIn = document.getElementById('uiPopOp');
+  const sizeIn = document.getElementById('uiPopSize'), opIn = document.getElementById('uiPopOp'), wIn = document.getElementById('uiPopW');
   let sel = null, drag = null;
   const stop = e => { e.stopPropagation(); };
   ['touchstart','touchmove','touchend','mousedown','mousemove','mouseup','click','wheel','contextmenu'].forEach(t => overlay.addEventListener(t, e => { stop(e); if(e.cancelable) e.preventDefault(); }, { passive:false }));
@@ -6207,6 +6381,8 @@ loadPeerLib(startPeer);
     const el = document.getElementById(sel), r = el.getBoundingClientRect(), c = get(sel);
     document.getElementById('uiPopTitle').textContent = (ITEMS.find(i => i[0] === sel) || [0,''])[1];
     sizeIn.value = Math.round(c.s*100); opIn.value = Math.round(c.o*100);
+    const isStick = sel === 'stickBase'; document.getElementById('uiPopWRow').style.display = isStick ? 'none' : 'block';
+    wIn.value = Math.round((c.w||1)*100); document.getElementById('uiPopWV').textContent = wIn.value + '%';
     document.getElementById('uiPopSizeV').textContent = sizeIn.value + '%';
     document.getElementById('uiPopOpV').textContent = opIn.value + '%';
     pop.style.display = 'block';
@@ -6220,7 +6396,7 @@ loadPeerLib(startPeer);
     const id = hit(e.clientX, e.clientY);
     if(!id){ select(null); pop.style.display = 'none'; return; }
     select(id); const c = get(id);
-    drag = { id, sx:e.clientX, sy:e.clientY, ox:c.x, oy:c.y, moved:false, pid:e.pointerId };
+    drag = { id, sx:e.clientX, sy:e.clientY, ox:(id==='stickBase'?c.fx:c.x), oy:(id==='stickBase'?c.fy:c.y), moved:false, pid:e.pointerId };
     try{ overlay.setPointerCapture(e.pointerId); }catch(_){}
   });
   overlay.addEventListener('pointermove', e => {
@@ -6228,12 +6404,14 @@ loadPeerLib(startPeer);
     const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
     if(!drag.moved && Math.hypot(dx, dy) < 6) return;
     if(!drag.moved){ drag.moved = true; pop.style.display = 'none'; }
-    const c = get(drag.id); c.x = Math.round(drag.ox + dx); c.y = Math.round(drag.oy + dy);
-    apply(drag.id);
+    const c = get(drag.id);
+    if(drag.id === 'stickBase'){ /* العصا حرة: تظهر تحت إصبعك دائماً، لا يُغيَّر مكانها */ }
+    else { c.x = Math.round(drag.ox + dx); c.y = Math.round(drag.oy + dy); apply(drag.id); }
   });
   const end = e => { stop(e); if(!drag) return; const d = drag; drag = null; if(d.moved) save(); showPop(); };
   overlay.addEventListener('pointerup', end); overlay.addEventListener('pointercancel', end);
 
+  wIn.addEventListener('input', () => { if(!sel || sel === 'stickBase') return; const c = get(sel); c.w = wIn.value/100; document.getElementById('uiPopWV').textContent = wIn.value + '%'; apply(sel); save(); });
   sizeIn.addEventListener('input', () => { if(!sel) return; const c = get(sel); c.s = sizeIn.value/100; document.getElementById('uiPopSizeV').textContent = sizeIn.value + '%'; apply(sel); save(); });
   opIn.addEventListener('input', () => { if(!sel) return; const c = get(sel); c.o = opIn.value/100; document.getElementById('uiPopOpV').textContent = opIn.value + '%'; apply(sel); save(); });
   document.getElementById('uiPopReset').addEventListener('click', () => { if(!sel) return; delete cfg[sel]; apply(sel); save(); showPop(); });
@@ -6244,14 +6422,16 @@ loadPeerLib(startPeer);
     document.getElementById('settingsPanel').classList.add('hidden');
     document.body.classList.add('uiEdit');
     ITEMS.forEach(([id]) => { const el = document.getElementById(id); if(el) el.classList.add('uiEditable'); });
+    { const b = document.getElementById('stickBase'), c = get('stickBase'); b.style.left = c.fx + 'px'; b.style.top = c.fy + 'px'; b.style.transform = 'translate(-50%,-50%) scale(' + c.s + ')'; if(!c.fixed && !cfg.stickBase){ /* لا شيء */ } }
     select(null); pop.style.display = 'none';
   }
   function closeEdit(){
     document.body.classList.remove('uiEdit');
     ITEMS.forEach(([id]) => { const el = document.getElementById(id); if(el) el.classList.remove('uiEditable','uiSel'); });
-    select(null); pop.style.display = 'none'; save();
+    select(null); pop.style.display = 'none'; save(); apply('stickBase');
   }
   document.getElementById('openUiEdit').addEventListener('click', openEdit);
+  ITEMS.forEach(([id]) => apply(id));
   document.getElementById('uiEditDone').addEventListener('click', closeEdit);
 })();
 </script>
