@@ -736,6 +736,29 @@
     opacity:0; transition: opacity .25s ease;
   }
   #camDistHUD.show { opacity:1; }
+  #uiEditOverlay { position:fixed; inset:0; z-index:90; display:none; touch-action:none; background:rgba(0,0,0,.18); }
+  body.uiEdit #uiEditOverlay { display:block; }
+  body.uiEdit #zoomSlider { display:flex !important; }
+  body.uiEdit #btnNightVision { display:flex !important; }
+  body.uiEdit .uiEditable { outline:2px dashed rgba(90,190,255,.95); outline-offset:3px; }
+  body.uiEdit .uiEditable.uiSel { outline:2px solid #ffd54a; }
+  body.uiEdit #hud { pointer-events:none; }
+  #uiEditBar { position:fixed; top:calc(env(safe-area-inset-top,0px) + 8px); left:50%; transform:translateX(-50%); z-index:96; display:none; gap:8px; align-items:center;
+    background:rgba(15,20,30,.92); color:#fff; padding:8px 12px; border-radius:12px; font-size:12px; direction:rtl; border:1px solid rgba(120,160,220,.6); }
+  body.uiEdit #uiEditBar { display:flex; }
+  #uiEditBar button { padding:6px 12px; border-radius:8px; border:0; font-size:12px; font-weight:700; color:#fff; background:#3b5b8c; }
+  #uiEditBar button.done { background:#2e8b57; }
+  #uiEditBar button.reset { background:#8b3a3a; }
+  #uiEditPop { position:fixed; z-index:97; display:none; width:210px; padding:10px 12px; border-radius:12px; direction:rtl; color:#fff; font-size:12px;
+    background:rgba(15,20,30,.95); border:1px solid rgba(255,213,74,.8); box-shadow:0 6px 24px rgba(0,0,0,.5); }
+  #uiEditPop h4 { margin:0 0 8px; font-size:13px; color:#ffd54a; display:flex; justify-content:space-between; align-items:center; }
+  #uiEditPop h4 span.x { padding:0 6px; cursor:pointer; font-size:16px; }
+  #uiEditPop label { display:flex; justify-content:space-between; margin-top:6px; }
+  #uiEditPop input[type=range] { width:100%; margin:4px 0 2px; }
+  #uiEditPop button { margin-top:8px; width:100%; padding:6px; border:0; border-radius:8px; background:#8b3a3a; color:#fff; font-size:12px; font-weight:700; }
+  /* شاشة البداية/النهاية: خلفية نظيفة بلا عناصر اللعبة خلفها */
+  .screen { background: radial-gradient(ellipse at 50% 35%, #16335c 0%, #0a1426 62%, #050912 100%) !important; }
+  body:has(.screen:not(.hidden)) :is(#hud,#btnSettings,#speedSlider,#zoomSlider,#fuelWrap,#ammoHUD,#btnFire,#btnMissile,#btnFlare,#btnView,#btnNightVision,#btnChat,#crosshair,#camDistHUD,#chatFloat) { visibility:hidden !important; }
 </style>
 <style>#startScreen:not(.mpReady){opacity:0!important;visibility:hidden;pointer-events:none;transition:none!important}</style>
 <script>setTimeout(function(){var e=document.getElementById('startScreen');if(e)e.classList.add('mpReady');},6000);</script>
@@ -872,6 +895,8 @@
       <label>سهولة التحكم عند السرعة العالية <span id="easyCtrlLabel">0%</span></label>
       <input type="range" id="easyCtrlSlider" min="0" max="100" value="0">
     </div>
+    <div class="settingSection">🎛️ الواجهة</div>
+    <button id="openUiEdit" type="button" style="width:100%;padding:10px;margin-bottom:8px;border-radius:10px;border:1px solid #889;background:#2b3a55;color:#fff;font-size:14px;font-weight:700">🎛️ تخصيص الأزرار والواجهة</button>
     <button id="closeSettings">إغلاق</button>
   </div>
 </div>
@@ -930,7 +955,7 @@ function fbm(x,y,oct,lac,gain){
 function ridgeNoise(x, y, oct){
   let amp = 0.5, freq = 1, sum = 0, norm = 0;
   for(let i = 0; i < oct; i++){
-    const n = 1 - Math.abs(perlin2(x * freq, y * freq));
+    const pp = perlin2(x * freq, y * freq); const n = (1 - Math.sqrt(pp*pp + 0.03)) / 0.827; // قمم مستديرة غير حادة
     sum += n * n * amp;
     norm += amp;
     amp *= 0.5;
@@ -1278,14 +1303,20 @@ float tcn = mix(.5, tF(vWP.xz/11.), tNr);
 float tFo = smoothstep(.27,.17,dot(diffuseColor.rgb, vec3(.333)));
 float tUp = dot(normalize(vNormal), normalize(mat3(viewMatrix)*vec3(0.,1.,0.)));
 float tRk = smoothstep(.95, .75, tUp + tn.x*.15);
-vec3 tRc = vec3(.46,.41,.35)*(.62 + tn.x*1.2 + tf*.5);
+float tAl = vWP.y;
+float tVr = tF(vWP.xz/6500.+3.7), tVr2 = tF(vWP.xz/2300.-5.1);
+vec3 tPal = mix(mix(vec3(.46,.45,.44), vec3(.52,.36,.27), smoothstep(.35,.62,tVr)), vec3(.30,.31,.34), smoothstep(.55,.75,tVr2));
+tPal = mix(tPal, vec3(.58,.50,.36), smoothstep(.62,.80,tVr)*.7);
+vec3 tRc = mix(vec3(.43,.38,.33), tPal, smoothstep(250.,520.,tAl))*(.66 + tn.x*1.0 + tf*.45 + (tg-.5)*.25);
 vec3 tLu = diffuseColor.rgb*vec3(.90,1.14,.74);
 vec3 tDr = diffuseColor.rgb*vec3(1.38,1.20,.78) + vec3(.04,.03,0.);
 vec3 tGr = mix(tLu, tDr, tp*.7)*(.74 + tf*.6 + (tg-.5)*.5 + tn.x*.9);
 tGr = mix(tGr, tGr*vec3(.62,.78,.58)*(.55 + tcn*.9), tFo*.85);
-vec3 tRcG = mix(tRc, vec3(.50,.49,.48)*(.72 + tn.x*1.0 + tf*.4), smoothstep(250.,520.,vWP.y));
-float tSn = smoothstep(.62,.80, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b)));
-diffuseColor.rgb = mix(mix(tGr, tRcG, tRk*.8), diffuseColor.rgb*(.92 + tf*.12), tSn);`)
+float tHr = smoothstep(380.,560.,tAl);
+float tSw = smoothstep(560.,690.,tAl + (tf-.5)*90. + (tVr2-.5)*160.)*(1.-tRk*.6);
+vec3 tSc = vec3(.90,.93,.98)*(.82 + tn.x*.5 + tf*.2);
+vec3 tBs = mix(tGr, tRc, clamp(tRk*.85 + tHr*.9, 0., 1.));
+diffuseColor.rgb = mix(tBs, tSc, tSw);`)
     .replace('#include <fog_fragment>', `#include <fog_fragment>
 float tHk = vDst/30000.; float tHz = 1.-exp(-tHk*sqrt(tHk));
 gl_FragColor.rgb = mix(gl_FragColor.rgb, uHaze*vec3(.96,.98,1.), tHz*.9);`)
@@ -1957,6 +1988,8 @@ const AXIS_FWD = new THREE.Vector3(0,0,-1);
 
 let canopyMesh = null;
 let flameGroup = null, flameSprites = [], flameScale = 0;
+let nozzleGroup = null, nozzleGlowMat = null, nozzleOpen = 0.8;
+let wingMslMeshes = [null,null], wingMslHide = [0,0], wingMslNext = 1, wingMslHas = [true,true], lastWingSide = 1;
 let muzzleFlash = null, muzzleFlashTimer = 0;
 const GUN_MUZZLE_LOCAL = { x:0, y:0.02, z:-7.4 };
 let wingLeftMesh = null, wingRightMesh = null;
@@ -2019,7 +2052,7 @@ function spawnDamageParticleAt(x, y, z, isFire, sm, lm){
     damageData[idx] = {
       x, y, z,
       vx: (Math.random()-0.5) * 0.8, vy: 0.8 + Math.random()*1.2, vz: (Math.random()-0.5) * 0.8,
-      life: 0.30 + Math.random()*0.25, maxLife: 0.55, isFire: true,
+      life: (0.30 + Math.random()*0.25)*(lm||1), maxLife: 0.55*(lm||1), isFire: true,
       size: (0.28 + Math.random()*0.22)*(sm||1), r: 1.0, g: 1.0, b: 1.0
     };
   } else {
@@ -2117,13 +2150,14 @@ function updateActiveBreaks(dt){
 }
 
 (function buildFighterJet(){
-  const bodyMat    = new THREE.MeshLambertMaterial({ color: 0x6b727a });
-  const bodyLight  = new THREE.MeshLambertMaterial({ color: 0xa8b0b8 });
-  const panelDark  = new THREE.MeshLambertMaterial({ color: 0x3e444c });
-  const intakeMat  = new THREE.MeshLambertMaterial({ color: 0x07090b });
-  const exhaustMat = new THREE.MeshLambertMaterial({ color: 0x2c3138 });
-  const exhaustDark = new THREE.MeshLambertMaterial({ color: 0x080a0d });
-  const glassMat   = new THREE.MeshLambertMaterial({ color: 0x7f9fbd, transparent: true, opacity: 0.3, side: THREE.DoubleSide, depthWrite: false });
+  const LM = o => new THREE.MeshPhongMaterial(Object.assign({ specular: 0x2c3238, shininess: 26 }, o));
+  const bodyMat    = LM({ color: 0x6b727a });
+  const bodyLight  = LM({ color: 0xa8b0b8 });
+  const panelDark  = LM({ color: 0x3e444c });
+  const intakeMat  = LM({ color: 0x07090b });
+  const exhaustMat = LM({ color: 0x2c3138 });
+  const exhaustDark = LM({ color: 0x080a0d });
+  const glassMat   = LM({ color: 0x6d8aa6, specular: 0xffffff, shininess: 120, transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false });
 
   /* ═══ جسم F-35: أنف طويل، جسم عريض بحواف (chine)، ذيل ضيق ═══ */
   const fuseStations = [
@@ -2166,12 +2200,17 @@ function updateActiveBreaks(dt){
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
     smoothN(g);
+    { const P = g.attributes.position, C = new Float32Array(P.count*3);
+      for(let i=0;i<P.count;i++){ const k = Math.min(1, Math.max(0, (P.getY(i)+0.55)/1.05)); const kk = k*k*(3-2*k);
+        C[i*3] = 0.30 + kk*0.13; C[i*3+1] = 0.32 + kk*0.14; C[i*3+2] = 0.35 + kk*0.15; }
+      g.setAttribute('color', new THREE.BufferAttribute(C,3)); }
     const m = new THREE.Mesh(g, mat); planeInner.add(m); return m;
   }
-  loft(fuseStations, bodyMat, 0, (i,j) => i>=4 && i<=6 && (j===10||j===11||j===0||j===1)).material = new THREE.MeshLambertMaterial({ color: 0x6b727a, side: THREE.DoubleSide });
+  const hullMat = LM({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide });
+  loft(fuseStations, hullMat, 0, (i,j) => i>=4 && i<=6 && (j===10||j===11||j===0||j===1));
   const noseSt = [];
   for(let i=0; i<=6; i++){ const t = i/6; noseSt.push([lerp(-7.6,-5.4,t), lerp(0.02,0.36,t*t), lerp(0.02,0.30,t*t), lerp(-0.02,-0.26,t*t)]); }
-  loft(noseSt, bodyLight, 0.005);
+  loft(noseSt, hullMat, 0.005);
 
   for(const side of [1, -1]){
     const pts = fuseStations.map(([z,hw,topY]) => new THREE.Vector3(side*hw*1.01, topY*0.08, z));
@@ -2209,20 +2248,20 @@ function updateActiveBreaks(dt){
   tube(canopyRings[1].map(p => new THREE.Vector3(p[0],p[1],p[2])), 0.04);
   tube(canopyRings[6].map(p => new THREE.Vector3(p[0],p[1],p[2])), 0.03);
 
-  const leather = new THREE.MeshLambertMaterial({ color: 0x14171b });
-  const strapM = new THREE.MeshLambertMaterial({ color: 0x3a4048 });
+  const leather = LM({ color: 0x14171b });
+  const strapM = LM({ color: 0x3a4048 });
   function seat(z, hh){
     const add = (w,h,d,m,x,y,zz) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), m); o.position.set(x,y,zz); ckGroup.add(o); };
     add(0.36,0.07,0.30,leather, 0,0.25,z-0.12);
     add(0.36,hh,0.10,leather, 0,0.25+hh/2,z);
     add(0.30,0.18,0.16,leather, 0,0.25+hh+0.03,z+0.02);
-    const buckle = new THREE.MeshLambertMaterial({ color: 0xc2c8d0 });
+    const buckle = LM({ color: 0xc2c8d0 });
     for(const sd of [1,-1]){ add(0.05,0.04,0.02,buckle, sd*0.08,0.25+hh*0.6,z-0.065); add(0.04,hh+0.25,0.05,leather, sd*0.22,0.45,z+0.04); }
     for(const sd of [1,-1]) add(0.035,hh*0.8,0.01,strapM, sd*0.08,0.27+hh/2,z-0.056);
   }
   seat(-2.55, 0.42);   // مقعد الطيار
   { // تجويف القمرة: أرضية وجدران داخلية داكنة
-    const tub = new THREE.MeshLambertMaterial({ color: 0x1b1f24 });
+    const tub = LM({ color: 0x1b1f24 });
     const tb = (w,h,d,x,y,z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), tub); o.position.set(x,y,z); ckGroup.add(o); };
     tb(0.8,0.03,3.2, 0,0.14,-2.6);
   }
@@ -2240,8 +2279,6 @@ function updateActiveBreaks(dt){
   for(const side of [1, -1]){
     const cheek = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), bodyMat);
     cheek.scale.set(0.17,0.26,0.60); cheek.position.set(side*0.76,0.12,-1.85); planeInner.add(cheek);
-    const intake = new THREE.Mesh(new THREE.BoxGeometry(0.30,0.46,0.12), intakeMat);
-    intake.position.set(side*0.82,0.12,-2.30); intake.rotation.y = -side*0.25; planeInner.add(intake);
   }
   const spine = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 8), bodyMat);
   spine.scale.set(0.30,0.15,2.0); spine.position.set(0,0.60,1.0); planeInner.add(spine);
@@ -2251,15 +2288,15 @@ function updateActiveBreaks(dt){
     const s = new THREE.Shape();
     s.moveTo(side*0.5, 3.8); s.lineTo(side*0.95, 2.1); s.lineTo(side*4.85, -0.6);
     s.lineTo(side*4.85, -1.7); s.lineTo(side*0.9, -3.2); s.lineTo(side*0.5, -3.2); s.closePath();
-    const geo = new THREE.ExtrudeGeometry(s, { depth: 0.04, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.05, bevelSegments: 2 });
-    geo.rotateX(-Math.PI/2); geo.translate(0, -0.07, 0);
-    const wm = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: 0x6b727a, side: THREE.DoubleSide }));
+    const geo = new THREE.ExtrudeGeometry(s, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.045, bevelSize: 0.06, bevelSegments: 3 });
+    geo.rotateX(-Math.PI/2); geo.translate(0, -0.10, 0);
+    const wm = new THREE.Mesh(geo, LM({ color: 0x6a7077, side: THREE.DoubleSide }));
     planeInner.add(wm);
     const lm = new THREE.LineBasicMaterial({ color: 0x2e343a, transparent: true, opacity: 0.7 });
-    const edgeLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(side*0.95,-0.1,-2.1), new THREE.Vector3(side*4.85,-0.1,0.6)]), lm);
+    const edgeLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(side*0.95,0.025,-2.1), new THREE.Vector3(side*4.85,0.025,0.6)]), lm);
     planeInner.add(edgeLine);
     for(const pl of [[[1.1,2.7],[2.9,2.25],[4.8,1.55]], [[1.2,-1.4],[3.0,-0.2],[4.7,0.85]]])
-      edgeLine.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pl.map(([x,z]) => new THREE.Vector3(side*x,-0.015,z))), lm));
+      edgeLine.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pl.map(([x,z]) => new THREE.Vector3(side*x,0.025,z))), lm));
     if(side === 1){ wingRightMesh = wm; wingRightEdgeLine = edgeLine; }
     else { wingLeftMesh = wm; wingLeftEdgeLine = edgeLine; }
   }
@@ -2277,26 +2314,40 @@ function updateActiveBreaks(dt){
     sh.moveTo(side*0.55,-4.2); sh.lineTo(side*2.6,-5.5); sh.lineTo(side*2.6,-6.2); sh.lineTo(side*0.55,-6.5); sh.closePath();
     const sg = new THREE.ExtrudeGeometry(sh, { depth: 0.03, bevelEnabled: true, bevelThickness: 0.02, bevelSize: 0.03, bevelSegments: 1 });
     sg.rotateX(-Math.PI/2);
-    const stab = new THREE.Mesh(sg, new THREE.MeshLambertMaterial({ color: 0x6b727a, side: THREE.DoubleSide }));
+    const stab = new THREE.Mesh(sg, LM({ color: 0x6b727a, side: THREE.DoubleSide }));
     stab.position.y = -0.05; planeInner.add(stab);
   }
 
-  const nozzleOuterGeo = new THREE.CylinderGeometry(0.42,0.46,0.75,20);
-  nozzleOuterGeo.rotateX(Math.PI/2);
-  const nozzleOuter = new THREE.Mesh(nozzleOuterGeo, exhaustMat);
-  nozzleOuter.position.set(0,-0.03,7.55);
-  planeInner.add(nozzleOuter);
-  const nozzleInnerGeo = new THREE.CylinderGeometry(0.36,0.36,0.78,16);
-  nozzleInnerGeo.rotateX(Math.PI/2);
-  const nozzleInner = new THREE.Mesh(nozzleInnerGeo, exhaustDark);
-  nozzleInner.position.set(0,-0.03,7.60);
-  planeInner.add(nozzleInner);
-  for(let i=0; i<12; i++){
-    const bm = new THREE.Mesh(new THREE.BoxGeometry(0.025,0.32,0.10), exhaustMat);
-    const ang = (i/12) * Math.PI * 2;
-    bm.position.set(Math.cos(ang)*0.28, -0.03 + Math.sin(ang)*0.28, 7.52);
-    bm.rotation.z = ang;
-    planeInner.add(bm);
+  // فوهة عادم مخروطية بريشات متداخلة وحلقة توهج داخلية
+  const nozMetal = LM({ color: 0x4a4f56 });
+  const nozBurnt = LM({ color: 0x5b4f48 });
+  const nozShell = new THREE.CylinderGeometry(0.50,0.42,0.30,24); nozShell.rotateX(Math.PI/2);
+  const nozBase = new THREE.Mesh(nozShell, exhaustMat); nozBase.position.set(0,-0.03,7.30); planeInner.add(nozBase);
+  nozzleGroup = new THREE.Group(); nozzleGroup.position.set(0,-0.03,7.72); planeInner.add(nozzleGroup);
+  const nozCone = new THREE.CylinderGeometry(0.43,0.35,0.55,24,1,true); nozCone.rotateX(Math.PI/2);
+  const nozConeM = new THREE.Mesh(nozCone, nozMetal.clone()); nozConeM.material.side = THREE.DoubleSide;
+  nozzleGroup.add(nozConeM);
+  const nozIn = new THREE.CylinderGeometry(0.33,0.31,0.50,20,1,true); nozIn.rotateX(Math.PI/2);
+  const nozInM = new THREE.Mesh(nozIn, exhaustDark); nozInM.material.side = THREE.DoubleSide;
+  nozInM.position.z = -0.02; nozzleGroup.add(nozInM);
+  nozzleGlowMat = new THREE.MeshBasicMaterial({ color: 0xff8030, transparent: true, opacity: 0.55, side: THREE.DoubleSide, fog: false });
+  const nozGlow = new THREE.Mesh(new THREE.RingGeometry(0.12,0.31,20), nozzleGlowMat);
+  nozGlow.position.z = -0.22; nozzleGroup.add(nozGlow);
+  for(let i=0; i<20; i++){
+    const ang = (i/20) * Math.PI * 2;
+    const pt = new THREE.Mesh(new THREE.BoxGeometry(0.075,0.015,0.52), i%2 ? nozBurnt : nozMetal);
+    pt.position.set(Math.cos(ang)*0.395, Math.sin(ang)*0.395, 0.02);
+    pt.rotation.z = ang + Math.PI/2;
+    pt.rotateX(i%2 ? 0.10 : -0.10);
+    nozzleGroup.add(pt);
+  }
+  // حلقات فتحات الهواء وأنف الرادار الداكن
+  const radome = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), LM({ color: 0x3a3f46 }));
+  radome.scale.set(0.12,0.10,0.55); radome.position.set(0,0.02,-7.15); planeInner.add(radome);
+  // أطراف الأجنحة والذيلين داكنة
+  for(const side of [1,-1]){
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.10,0.05,1.1), panelDark);
+    tip.position.set(side*4.84,-0.07,-1.15); tip.rotation.y = side*0.1; planeInner.add(tip);
   }
 
   const eots = new THREE.Mesh(new THREE.BoxGeometry(0.26,0.14,0.45), panelDark);
@@ -2366,20 +2417,81 @@ function updateActiveBreaks(dt){
     flameSprites.push({ sprite, mat, baseSize, baseOpacity: mat.opacity, baseColor: col.clone(), t });
   }
   planeInner.add(flameGroup);
+  // صاروخان معلقان تحت الجناحين على حوامل (غير ملتصقين بالجناح)
+  { const mBody = LM({ color: 0xd8d6cf, specular: 0x555555, shininess: 40 });
+    const mDark = LM({ color: 0x2a2e33 });
+    const mRed  = LM({ color: 0xb3342a });
+    const pylonM = LM({ color: 0x4a5058 });
+    for(const side of [-1, 1]){
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.085,0.085,2.2,12), mBody); body.rotation.x = Math.PI/2; g.add(body);
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.085,0.75,12), mDark); nose.rotation.x = -Math.PI/2; nose.position.z = -1.47; g.add(nose);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.088,0.088,0.12,12), mRed); band.rotation.x = Math.PI/2; band.position.z = -0.55; g.add(band);
+      const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.08,0.18,10), mDark); noz.rotation.x = Math.PI/2; noz.position.z = 1.2; g.add(noz);
+      for(let k=0;k<4;k++){
+        const fg = new THREE.Group(); fg.position.z = 0.88; fg.rotation.z = k*Math.PI/2;
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.30,0.012,0.30), mDark); fin.position.x = 0.15; fg.add(fin); g.add(fg);
+      }
+      g.position.set(side*5.02, -0.06, 0.55);
+      planeInner.add(g);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.16,0.04,0.9), pylonM);
+      rail.position.set(side*4.93, -0.06, 0.60); planeInner.add(rail);
+      wingMslMeshes[side > 0 ? 1 : 0] = g;
+    }
+  }
   planeInner.scale.setScalar(PLANE_SCALE);
 })();
 
+let flameOuter = null, flameCore = null, flameDiamonds = [], flameInit = false;
+function makeFlameGrad(stops){
+  const c = document.createElement('canvas'); c.width = 4; c.height = 128;
+  const x = c.getContext('2d'), g = x.createLinearGradient(0,128,0,0); // الأسفل = قاعدة الفوهة
+  for(const [p,col] of stops) g.addColorStop(p, col);
+  x.fillStyle = g; x.fillRect(0,0,4,128);
+  const t = new THREE.CanvasTexture(c); return t;
+}
+function initRealFlame(){
+  flameInit = true;
+  for(const f of flameSprites) f.sprite.visible = false;
+  const mk = (tex, op) => new THREE.Mesh(
+    (()=>{ const g = new THREE.ConeGeometry(1,1,20,1,true); g.translate(0,0.5,0); g.rotateX(Math.PI/2); return g; })(),
+    new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+  flameOuter = mk(makeFlameGrad([[0,'rgba(255,205,120,0.95)'],[0.22,'rgba(255,140,45,0.75)'],[0.6,'rgba(235,70,20,0.35)'],[1,'rgba(160,30,10,0)']]), 1);
+  flameCore = mk(makeFlameGrad([[0,'rgba(235,245,255,1)'],[0.2,'rgba(150,190,255,0.85)'],[0.55,'rgba(110,150,255,0.3)'],[1,'rgba(90,120,255,0)']]), 1);
+  flameGroup.add(flameOuter); flameGroup.add(flameCore);
+  const dTex = makeFlameTexture();
+  for(let i=0;i<5;i++){
+    const m = new THREE.SpriteMaterial({ map: dTex, color: 0xffe9c4, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const sp = new THREE.Sprite(m); flameGroup.add(sp); flameDiamonds.push(sp);
+  }
+}
 function updateFlameRealistic(dt){
-  if(!flameGroup || flameSprites.length === 0) return;
-  const globalFlicker = 0.85 + Math.random() * 0.32;
-  for(let i = 0; i < flameSprites.length; i++){
-    const f = flameSprites[i];
-    const jitter = 0.85 + Math.random() * 0.32;
-    const scaleMul = f.baseSize * (0.15 + flameScale * 0.85) * jitter * 1.15;
-    f.sprite.scale.set(scaleMul, scaleMul, 1);
-    f.sprite.position.x = (Math.random() - 0.5) * 0.10 * (1 + f.t * 2);
-    f.sprite.position.y = (Math.random() - 0.5) * 0.10 * (1 + f.t * 2);
-    f.mat.opacity = f.baseOpacity * (0.15 + flameScale * 0.85) * globalFlicker;
+  const thr = Math.min(1, Math.max(0, (flameScale-0.12)/1.15));
+  if(nozzleGroup){ // الفوهة تنفرج عند السرعة المنخفضة وتنكمش مع زيادة السرعة
+    const tgt = 1.45 - thr*0.95;
+    nozzleOpen += (tgt - nozzleOpen) * Math.min(1, dt*2.2);
+    nozzleGroup.scale.set(nozzleOpen, nozzleOpen, 1);
+    if(nozzleGlowMat) nozzleGlowMat.opacity = 0.10 + thr*0.75;
+  }
+  if(!flameGroup) return;
+  if(!flameInit) initRealFlame();
+  const fl = 0.90 + Math.random()*0.20, fl2 = 0.88 + Math.random()*0.24;
+  const r = 0.30*nozzleOpen;
+  const ab = thr*thr; // الشعلة الكاملة تظهر فقط مع القوة العالية
+  const L = (0.25 + ab*8.5 + thr*0.9) * fl;
+  flameOuter.scale.set(r*(1.05-0.1*ab), r*(1.05-0.1*ab), L);
+  flameOuter.material.opacity = (0.30 + ab*0.70) * (0.9 + Math.random()*0.15);
+  flameCore.scale.set(r*0.62, r*0.62, L*0.52*fl2);
+  flameCore.material.opacity = 0.55 + thr*0.45;
+  flameOuter.rotation.z += dt*3; flameCore.rotation.z -= dt*5;
+  for(let i=0;i<flameDiamonds.length;i++){
+    const d = flameDiamonds[i];
+    const zz = (0.9 + i*1.25) * (0.55 + ab*0.7);
+    d.visible = ab > 0.35 && zz < L*0.85;
+    d.position.set(0,0,zz);
+    const sz = r*(1.5 - i*0.18)*(0.85+Math.random()*0.3);
+    d.scale.set(sz, sz, 1);
+    d.material.opacity = Math.min(1, (ab-0.3)*1.6) * (0.55 - i*0.07);
   }
   flameGroup.visible = flameScale > 0.03;
 }
@@ -2585,13 +2697,24 @@ const _bulletQuat = new THREE.Quaternion();
 const _forwardZ = new THREE.Vector3(0,0,1);
 const _spawnStart = new THREE.Vector3();
 
+let gunSideFP = 1;
 function spawnBullet(){
   if(bulletFree.length === 0) return;
   const idx = bulletFree.pop();
-  _spawnOffset.set(GUN_MUZZLE_LOCAL.x*PLANE_SCALE, GUN_MUZZLE_LOCAL.y*PLANE_SCALE, GUN_MUZZLE_LOCAL.z*PLANE_SCALE);
-  _spawnOffset.applyQuaternion(plane.quat);
-  _spawnStart.copy(plane.pos).add(_spawnOffset);
-  _bulletDir.copy(AXIS_FWD).applyQuaternion(plane.quat);
+  if(viewMode === 'first'){
+    /* منظور الطيار: الرصاص يخرج من جانبي الأنف ويتقارب أمامك فيُرى بوضوح */
+    gunSideFP = -gunSideFP;
+    _spawnOffset.set(gunSideFP*1.25*PLANE_SCALE, -0.20*PLANE_SCALE, -5.6*PLANE_SCALE);
+    _bulletDir.set(-gunSideFP*1.25, 0.22, -694.4).normalize();
+    _bulletDir.applyQuaternion(plane.quat);
+    _spawnOffset.applyQuaternion(plane.quat);
+    _spawnStart.copy(plane.pos).add(_spawnOffset);
+  } else {
+    _spawnOffset.set(GUN_MUZZLE_LOCAL.x*PLANE_SCALE, GUN_MUZZLE_LOCAL.y*PLANE_SCALE, GUN_MUZZLE_LOCAL.z*PLANE_SCALE);
+    _spawnOffset.applyQuaternion(plane.quat);
+    _spawnStart.copy(plane.pos).add(_spawnOffset);
+    _bulletDir.copy(AXIS_FWD).applyQuaternion(plane.quat);
+  }
   const spread = 0.003;
   _bulletDir.x += (Math.random()-0.5)*spread;
   _bulletDir.y += (Math.random()-0.5)*spread;
@@ -2639,9 +2762,10 @@ function playGunshotAt(dist){
   const v = 0.26 * Math.min(1, 220/(dist+40));
   if(v < 0.012) return;
   const src = audioCtx.createBufferSource(); src.buffer = gunshotBuffer;
-  const gain = audioCtx.createGain(); gain.gain.value = v;
+  src.playbackRate.value = 0.9 + Math.random()*0.14;
+  const gain = audioCtx.createGain(); gain.gain.value = v*1.15;
   const filter = audioCtx.createBiquadFilter();
-  filter.type = 'bandpass'; filter.frequency.value = (1400 + Math.random()*400) / (1 + dist/1500); filter.Q.value = 2.0;
+  filter.type = 'lowpass'; filter.frequency.value = Math.max(700, 7000 / (1 + dist/700)); filter.Q.value = 0.5;
   src.connect(filter); filter.connect(gain); gain.connect(masterGain); src.start();
 }
 let whizBuf = null, lastWhiz = 0;
@@ -2776,12 +2900,12 @@ function updateGun(dt){
       reloading = false;
       updateAmmoHUD();
     }
-    fireTimer = 0;
+    fireTimer = 0; gunLoopStop();
     return;
   }
 
-  if(magAmmo <= 0 && reserveAmmo > 0){ startReload(); fireTimer = 0; return; }
-  if(!firingHeld || state !== 'playing' || !plane.alive || magAmmo <= 0){ fireTimer = 0; return; }
+  if(magAmmo <= 0 && reserveAmmo > 0){ startReload(); fireTimer = 0; gunLoopStop(); return; }
+  if(!firingHeld || state !== 'playing' || !plane.alive || magAmmo <= 0){ fireTimer = 0; gunLoopStop(); return; }
   fireTimer -= dt;
   let safety = 0;
   while(fireTimer <= 0 && safety < 8 && magAmmo > 0){
@@ -2804,7 +2928,21 @@ function updateAmmoHUD(){
 }
 
 
+function updateWingMissiles(dt){
+  const desired = Math.min(2, missileReady + missileReserve);
+  let count = (wingMslHas[0]?1:0) + (wingMslHas[1]?1:0);
+  for(let k=0;k<2;k++) wingMslHide[k] = Math.max(0, wingMslHide[k] - dt);
+  for(let k=0;k<2;k++){ // إعادة تعبئة الجناح الفارغ بعد وقت التحميل
+    if(!wingMslHas[k] && wingMslHide[k] <= 0 && count < desired){ wingMslHas[k] = true; count++; }
+  }
+  for(let k=1;k>=0 && count > desired;k--){ if(wingMslHas[k]){ wingMslHas[k] = false; count--; } }
+  for(let k=0;k<2;k++){
+    const g = wingMslMeshes[k]; if(!g) continue;
+    g.visible = wingMslHas[k] && (k===0 ? wingLeftIntact : wingRightIntact);
+  }
+}
 function updateWeaponReload(dt){
+  updateWingMissiles(dt);
   if(missileReloading){
     missileReloadT -= dt;
     if(missileReloadT <= 0){
@@ -2838,12 +2976,12 @@ function updateWeaponReload(dt){
 /* ═══ صواريخ متتبعة (Guided Missiles) ═══ */
 const MAX_MISSILES = 8;
 const MISSILE_SPEED = 529;
-const MISSILE_MAX_RANGE = 1000; /* أقصى مسافة للصاروخ: 1 كم */
-const MISSILE_LIFE = 3.2;
+const MISSILE_MAX_RANGE = 2000; /* أقصى مسافة للصاروخ: 2 كم */
+const MISSILE_LIFE = 4.6;
 const MISSILE_TURN = 3.6;
 const LOCK_TIME = 1.35;
 const LOCK_FOV = 0.38;
-const LOCK_MAX_DIST = 1000; /* 1 كم */
+const LOCK_MAX_DIST = 2000; /* 2 كم */
 const MISSILE_RESERVE_MAX = 2; /* مخزن: 2 + 1 جاهز = 3 إجمالي */
 let missileReady = 1;   /* 0 أو 1 — الجاهز للإطلاق */
 let missileReserve = MISSILE_RESERVE_MAX;
@@ -2952,7 +3090,15 @@ function spawnMissile(){
     missileReloadT = MISSILE_RELOAD_TIME;
   }
   const idx = missileFree.pop();
-  _spawnOffset.set(0, -0.6*PLANE_SCALE, -4.5*PLANE_SCALE).applyQuaternion(plane.quat);
+  let wSide;
+  if(wingMslHas[0] && wingMslHas[1]){ wSide = wingMslNext; wingMslNext = -wingMslNext; }
+  else if(wingMslHas[1]) wSide = 1;
+  else if(wingMslHas[0]) wSide = -1;
+  else { wSide = wingMslNext; wingMslNext = -wingMslNext; }
+  lastWingSide = wSide;
+  { const wk = wSide > 0 ? 1 : 0; wingMslHas[wk] = false; wingMslHide[wk] = MISSILE_RELOAD_TIME + 0.4; }
+  updateWingMissiles(0);
+  _spawnOffset.set(wSide*5.02*PLANE_SCALE, -0.06*PLANE_SCALE, -1.2*PLANE_SCALE).applyQuaternion(plane.quat);
   _spawnStart.copy(plane.pos).add(_spawnOffset);
   _mslDir.copy(AXIS_FWD).applyQuaternion(plane.quat).normalize();
   _mslQuat.setFromUnitVectors(_forwardZ, _mslDir);
@@ -3210,6 +3356,14 @@ function updateMissiles(dt){
       m.trailT = 0.05;
       try{ spawnDamageParticleAt(m.px, m.py, m.pz, false, 1.4, 1.1); }catch(e){}
     }
+    try{
+      const sp = Math.hypot(m.vx,m.vy,m.vz) || 1, bx = -m.vx/sp, by = -m.vy/sp, bz = -m.vz/sp;
+      const seg = Math.max(2, sp*dt);
+      for(let q=0;q<3;q++){
+        const d = 2.3 + (q/2)*seg;
+        spawnDamageParticleAt(m.px + bx*d, m.py + by*d, m.pz + bz*d, true, 1.7 - q*0.3, 0.035);
+      }
+    }catch(e){}
 
     _mslDir.set(m.vx, m.vy, m.vz).normalize();
     _mslQuat.setFromUnitVectors(_forwardZ, _mslDir);
@@ -4191,16 +4345,22 @@ function makePinkNoiseBuffer(seconds){
   return buffer;
 }
 function makeGunshotBuffer(){
-  const sr = audioCtx.sampleRate, size = Math.floor(sr*0.09);
+  const sr = audioCtx.sampleRate, size = Math.floor(sr*0.28);
   const buffer = audioCtx.createBuffer(1, size, sr);
   const data = buffer.getChannelData(0);
-  let last = 0;
+  let lp1 = 0, lp2 = 0, lp3 = 0, prevW = 0, ph = 0;
   for(let i=0;i<size;i++){
-    const w = Math.random()*2-1;
-    last = (last + 0.05*w)/1.05;
-    const t = i/sr;
-    const env = Math.exp(-t*90)*(1-Math.exp(-t*1500));
-    data[i] = (w*0.75 + last*1.4)*env;
+    const t = i/sr, w = Math.random()*2-1;
+    const hp = w - prevW; prevW = w;
+    const crack = hp * Math.exp(-t*320) * 0.55;          // طقة حادة
+    lp1 += (w - lp1)*0.30;
+    const body = lp1 * Math.exp(-t*85);                   // جسم الطلقة
+    const f = 52 + 150*Math.exp(-t*55); ph += 2*Math.PI*f/sr;
+    const thump = Math.sin(ph) * Math.exp(-t*38) * 1.15;  // دفعة منخفضة
+    lp2 += (w - lp2)*0.045; lp3 += (lp2 - lp3)*0.25;
+    const tail = lp3 * Math.exp(-t*13) * 3.2;             // ذيل/صدى
+    const att = 1 - Math.exp(-t*2500);
+    data[i] = Math.tanh((crack + body + thump + tail) * att * 1.1) * 0.9;
   }
   return buffer;
 }
@@ -4223,41 +4383,47 @@ function initAudio(){
     masterGain = audioCtx.createGain();
     masterGain.gain.value = volumeLevel;
     masterGain.connect(audioCtx.destination);
-    subOsc1 = audioCtx.createOscillator(); subOsc1.type='sawtooth'; subOsc1.frequency.value = 18;
-    subOsc2 = audioCtx.createOscillator(); subOsc2.type='sawtooth'; subOsc2.frequency.value = 18*1.012;
-    subFilter = audioCtx.createBiquadFilter(); subFilter.type='lowpass'; subFilter.frequency.value = 70; subFilter.Q.value = 7;
+    // دمدمة منخفضة ناعمة (بدون موجة منشارية تعطي طنين)
+    subOsc1 = audioCtx.createOscillator(); subOsc1.type='sine'; subOsc1.frequency.value = 40;
+    subOsc2 = audioCtx.createOscillator(); subOsc2.type='triangle'; subOsc2.frequency.value = 53;
+    subFilter = audioCtx.createBiquadFilter(); subFilter.type='lowpass'; subFilter.frequency.value = 120; subFilter.Q.value = 0.7;
     subGain = audioCtx.createGain(); subGain.gain.value = 0;
     subOsc1.connect(subFilter); subOsc2.connect(subFilter);
     subFilter.connect(subGain); subGain.connect(masterGain);
     subOsc1.start(); subOsc2.start();
+    // هدير العادم: ضجيج وردي مفلتر (الجزء الرئيسي من صوت النفاث)
     combSource = audioCtx.createBufferSource();
-    combSource.buffer = makePinkNoiseBuffer(4); combSource.loop = true;
-    combF1 = audioCtx.createBiquadFilter(); combF1.type='bandpass'; combF1.frequency.value=140; combF1.Q.value=1.8;
-    combF2 = audioCtx.createBiquadFilter(); combF2.type='bandpass'; combF2.frequency.value=320; combF2.Q.value=1.0;
+    combSource.buffer = makePinkNoiseBuffer(6); combSource.loop = true;
+    combF1 = audioCtx.createBiquadFilter(); combF1.type='lowpass'; combF1.frequency.value=500; combF1.Q.value=0.5;
+    combF2 = audioCtx.createBiquadFilter(); combF2.type='peaking'; combF2.frequency.value=700; combF2.Q.value=0.8; combF2.gain.value=6;
     combGain = audioCtx.createGain(); combGain.gain.value = 0;
-    combSource.connect(combF1); combSource.connect(combF2);
-    combF1.connect(combGain); combF2.connect(combGain);
+    combSource.connect(combF1); combF1.connect(combF2); combF2.connect(combGain);
     combGain.connect(masterGain); combSource.start();
-    turbOsc = audioCtx.createOscillator(); turbOsc.type='sine'; turbOsc.frequency.value = 1100;
-    turbFilter = audioCtx.createBiquadFilter(); turbFilter.type='bandpass'; turbFilter.frequency.value = 1400; turbFilter.Q.value = 2.0;
+    // اهتزاز خفيف عشوائي في الهدير ليبدو حياً
+    const flA = audioCtx.createOscillator(); flA.type='sine'; flA.frequency.value = 7.3;
+    const flB = audioCtx.createOscillator(); flB.type='sine'; flB.frequency.value = 19.1;
+    const flGa = audioCtx.createGain(); flGa.gain.value = 0.010;
+    const flGb = audioCtx.createGain(); flGb.gain.value = 0.006;
+    flA.connect(flGa); flB.connect(flGb); flGa.connect(combGain.gain); flGb.connect(combGain.gain);
+    flA.start(); flB.start();
+    // صفير التوربين: نغمتان متناسقتان بحدة خفيفة
+    turbOsc = audioCtx.createOscillator(); turbOsc.type='sawtooth'; turbOsc.frequency.value = 1500;
+    turbFilter = audioCtx.createBiquadFilter(); turbFilter.type='bandpass'; turbFilter.frequency.value = 1900; turbFilter.Q.value = 2.5;
     turbGain = audioCtx.createGain(); turbGain.gain.value = 0;
     turbOsc.connect(turbFilter); turbFilter.connect(turbGain); turbGain.connect(masterGain);
     turbOsc.start();
-    turbOsc2 = audioCtx.createOscillator(); turbOsc2.type='sine'; turbOsc2.frequency.value = 3600;
-    turbFilter2 = audioCtx.createBiquadFilter(); turbFilter2.type='bandpass'; turbFilter2.frequency.value = 4100; turbFilter2.Q.value = 3.5;
+    turbOsc2 = audioCtx.createOscillator(); turbOsc2.type='sine'; turbOsc2.frequency.value = 3000;
+    turbFilter2 = audioCtx.createBiquadFilter(); turbFilter2.type='bandpass'; turbFilter2.frequency.value = 3200; turbFilter2.Q.value = 3;
     turbGain2 = audioCtx.createGain(); turbGain2.gain.value = 0;
     turbOsc2.connect(turbFilter2); turbFilter2.connect(turbGain2); turbGain2.connect(masterGain);
     turbOsc2.start();
+    // هسهسة الهواء الخارج بسرعة (ضجيج أبيض عالي)
     jetSource = audioCtx.createBufferSource();
     jetSource.buffer = makeNoiseBuffer(3); jetSource.loop = true;
-    jetFilter = audioCtx.createBiquadFilter(); jetFilter.type='highpass'; jetFilter.frequency.value=800; jetFilter.Q.value=0.6;
+    jetFilter = audioCtx.createBiquadFilter(); jetFilter.type='bandpass'; jetFilter.frequency.value=2500; jetFilter.Q.value=0.5;
     jetGain = audioCtx.createGain(); jetGain.gain.value = 0;
     jetSource.connect(jetFilter); jetFilter.connect(jetGain); jetGain.connect(masterGain);
     jetSource.start();
-    spoolLfo = audioCtx.createOscillator(); spoolLfo.type='sine'; spoolLfo.frequency.value=5.5;
-    spoolGain = audioCtx.createGain(); spoolGain.gain.value=3.5;
-    spoolLfo.connect(spoolGain); spoolGain.connect(subFilter.frequency);
-    spoolLfo.start();
     gunshotBuffer = makeGunshotBuffer();
     pickupBuffer = makePickupBuffer();
     audioReady = true;
@@ -4275,25 +4441,24 @@ function updateEngineSound(){
     if(viewMode === 'third'){ rumbleMul=0.95; compMul=1.20; turbMul=1.60; jetMul=1.15; freqMul=1.00; }
     else { rumbleMul=0.55; compMul=0.70; turbMul=0.85; jetMul=0.55; freqMul=1.00; }
     const groundMul = 1.0;
-    // صوت محرك مختلف: أعمق وأكثر هديرًا
-    const subF = (18 + th*42) * freqMul;
-    subOsc1.frequency.setTargetAtTime(subF, t, 0.18);
-    subOsc2.frequency.setTargetAtTime(subF*1.012, t, 0.18);
-    subFilter.frequency.setTargetAtTime(55 + th*85, t, 0.20);
-    subGain.gain.setTargetAtTime((0.28 + th*0.42)*rumbleMul*groundMul, t, 0.20);
-    combF1.frequency.setTargetAtTime((110 + th*180)*freqMul, t, 0.22);
-    combF2.frequency.setTargetAtTime((240 + th*280)*freqMul, t, 0.22);
-    combGain.gain.setTargetAtTime((0.18 + th*0.28)*compMul*groundMul, t, 0.22);
-    const turbF = (900 + th*1600) * freqMul;
-    turbOsc.frequency.setTargetAtTime(turbF, t, 0.25);
-    turbFilter.frequency.setTargetAtTime(turbF*1.25, t, 0.25);
-    turbGain.gain.setTargetAtTime((0.015 + th*0.035)*turbMul*groundMul, t, 0.25);
-    const turbF2 = turbF * 1.7;
-    turbOsc2.frequency.setTargetAtTime(turbF2, t, 0.25);
-    turbFilter2.frequency.setTargetAtTime(turbF2*1.15, t, 0.25);
-    turbGain2.gain.setTargetAtTime((0.002 + th*0.006)*turbMul*groundMul, t, 0.28);
-    jetFilter.frequency.setTargetAtTime((900 + th*1800)*freqMul, t, 0.22);
-    jetGain.gain.setTargetAtTime((0.022 + th*0.055)*jetMul*groundMul, t, 0.22);
+    // محرك نفاث: هدير عريض + صفير توربين يرتفع مع القوة + هسهسة
+    subOsc1.frequency.setTargetAtTime((34 + th*30)*freqMul, t, 0.25);
+    subOsc2.frequency.setTargetAtTime((50 + th*44)*freqMul, t, 0.25);
+    subFilter.frequency.setTargetAtTime(90 + th*110, t, 0.25);
+    subGain.gain.setTargetAtTime((0.04 + th*0.07)*rumbleMul, t, 0.25);
+    combF1.frequency.setTargetAtTime((420 + th*1300)*freqMul, t, 0.3);
+    combF2.frequency.setTargetAtTime((650 + th*900)*freqMul, t, 0.3);
+    combGain.gain.setTargetAtTime((0.18 + th*0.30)*compMul, t, 0.3);
+    const turbF = (900 + th*1500) * freqMul;
+    turbOsc.frequency.setTargetAtTime(turbF, t, 0.35);
+    turbFilter.frequency.setTargetAtTime(turbF*1.05, t, 0.35);
+    turbGain.gain.setTargetAtTime((0.0012 + th*0.0035)*turbMul, t, 0.35);
+    const turbF2 = turbF * 1.5;
+    turbOsc2.frequency.setTargetAtTime(turbF2, t, 0.35);
+    turbFilter2.frequency.setTargetAtTime(turbF2, t, 0.35);
+    turbGain2.gain.setTargetAtTime((0.0004 + th*0.0012)*turbMul, t, 0.35);
+    jetFilter.frequency.setTargetAtTime((1800 + th*2400)*freqMul, t, 0.3);
+    jetGain.gain.setTargetAtTime((0.004 + th*th*0.020)*jetMul, t, 0.3);
   } else {
     if(subGain)   subGain.gain.setTargetAtTime(0, t, 0.15);
     if(combGain)  combGain.gain.setTargetAtTime(0, t, 0.15);
@@ -4302,14 +4467,41 @@ function updateEngineSound(){
     if(jetGain)   jetGain.gain.setTargetAtTime(0, t, 0.15);
   }
 }
-function playGunshot(){
-  if(!audioReady || !gunshotBuffer) return;
-  const src = audioCtx.createBufferSource(); src.buffer = gunshotBuffer;
-  const gain = audioCtx.createGain(); gain.gain.value = 0.26;
-  const filter = audioCtx.createBiquadFilter();
-  filter.type = 'bandpass'; filter.frequency.value = 1400 + Math.random()*400; filter.Q.value = 2.0;
-  src.connect(filter); filter.connect(gain); gain.connect(masterGain); src.start();
+let gunLoopSrc = null, gunLoopGain = null, gunLoopBuf = null, gunLoopOn = false, gunKeepT = 0, gunWatch = null;
+function buildGunLoop(){
+  // ثانية واحدة = FIRE_RATE طلقة بالضبط، وتتكرر بلا فجوات (الذيل يلتف على بداية المقطع)
+  const sr = audioCtx.sampleRate, N = Math.round(sr), buf = audioCtx.createBuffer(1, N, sr), out = buf.getChannelData(0);
+  const shot = gunshotBuffer.getChannelData(0), step = N / FIRE_RATE;
+  for(let k=0;k<FIRE_RATE;k++){
+    const off = Math.round(k*step), g = 0.86 + Math.random()*0.14;
+    for(let i=0;i<shot.length;i++){ out[(off+i) % N] += shot[i]*g; }
+  }
+  for(let i=0;i<N;i++) out[i] = Math.tanh(out[i]*0.9);
+  return buf;
 }
+function gunLoopStart(){
+  if(!audioReady || !gunshotBuffer || gunLoopOn) return;
+  if(!gunLoopBuf) gunLoopBuf = buildGunLoop();
+  const t = audioCtx.currentTime;
+  gunLoopSrc = audioCtx.createBufferSource(); gunLoopSrc.buffer = gunLoopBuf; gunLoopSrc.loop = true;
+  const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 7500; filter.Q.value = 0.5;
+  gunLoopGain = audioCtx.createGain();
+  gunLoopGain.gain.setValueAtTime(0.0001, t); gunLoopGain.gain.linearRampToValueAtTime(0.30, t + 0.006);
+  gunLoopSrc.connect(filter); filter.connect(gunLoopGain); gunLoopGain.connect(masterGain);
+  gunLoopSrc.start(t); gunLoopOn = true;
+  if(!gunWatch) gunWatch = setInterval(()=>{ if(gunLoopOn && performance.now() - gunKeepT > 700) gunLoopStop(); }, 150);
+}
+function gunLoopStop(){
+  if(!gunLoopOn) return;
+  gunLoopOn = false;
+  try{
+    const t = audioCtx.currentTime, g = gunLoopGain, src = gunLoopSrc;
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
+    g.gain.linearRampToValueAtTime(0.0001, t + 0.07);
+    src.stop(t + 0.09);
+  }catch(e){}
+}
+function playGunshot(){ gunKeepT = performance.now(); gunLoopStart(); }
 function playPickupSound(){
   if(!audioReady || !pickupBuffer) return;
   const src = audioCtx.createBufferSource(); src.buffer = pickupBuffer;
@@ -4721,7 +4913,7 @@ function fireMissileAction(){
     setTimeout(() => btnMissileBtn.classList.remove('pressed'), 180);
     if(window.mpSendMissileLaunch){
       try{
-        _spawnOffset.set(0, -0.6*PLANE_SCALE, -4.5*PLANE_SCALE).applyQuaternion(plane.quat);
+        _spawnOffset.set(lastWingSide*5.02*PLANE_SCALE, -0.06*PLANE_SCALE, -1.2*PLANE_SCALE).applyQuaternion(plane.quat);
         _spawnStart.copy(plane.pos).add(_spawnOffset);
         _mslDir.copy(AXIS_FWD).applyQuaternion(plane.quat).normalize();
         window.mpSendMissileLaunch(_spawnStart.x, _spawnStart.y, _spawnStart.z, _mslDir.x, _mslDir.y, _mslDir.z);
@@ -5959,5 +6151,109 @@ loadPeerLib(startPeer);
 })();
 </script>
 
+<div id="uiEditOverlay"></div>
+<div id="uiEditBar"><span>اسحب أي عنصر لتحريكه · اضغط عليه للتعديل</span><button type="button" class="reset" id="uiEditResetAll">إعادة الكل</button><button type="button" class="done" id="uiEditDone">تم</button></div>
+<div id="uiEditPop"><h4><span id="uiPopTitle"></span><span class="x" id="uiPopClose">✕</span></h4>
+  <label>الحجم <b id="uiPopSizeV">100%</b></label><input type="range" id="uiPopSize" min="50" max="220" value="100">
+  <label>الشفافية <b id="uiPopOpV">100%</b></label><input type="range" id="uiPopOp" min="15" max="100" value="100">
+  <button type="button" id="uiPopReset">إعادة ضبط هذا العنصر</button></div>
+<script>
+(function(){
+  const ITEMS = [
+    ['hud','عدادات السرعة والارتفاع'],['btnSettings','زر الإعدادات'],['speedSlider','مقبض السرعة'],['zoomSlider','شريط التكبير'],
+    ['fuelWrap','شريط الوقود'],['ammoHUD','عداد الذخيرة'],['btnFire','زر النار'],['btnMissile','زر الصاروخ'],
+    ['btnFlare','زر الشعلات'],['btnView','زر الكاميرا'],['btnNightVision','زر الرؤية الليلية'],['btnChat','زر الشات']
+  ];
+  const KEY = 'uiLayoutV1';
+  let cfg = {};
+  try{ cfg = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; }catch(e){ cfg = {}; }
+  const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(cfg)); }catch(e){} };
+  const get = id => cfg[id] || (cfg[id] = { x:0, y:0, s:1, o:1 });
+  function apply(id){
+    const el = document.getElementById(id); if(!el) return;
+    const c = cfg[id]; if(!c){ el.style.translate = ''; el.style.scale = ''; el.style.opacity = ''; return; }
+    el.style.translate = c.x + 'px ' + c.y + 'px';
+    el.style.scale = String(c.s);
+    el.style.opacity = c.o >= 0.999 ? '' : String(c.o);
+  }
+  ITEMS.forEach(([id]) => apply(id));
+
+  const overlay = document.getElementById('uiEditOverlay'), pop = document.getElementById('uiEditPop');
+  const sizeIn = document.getElementById('uiPopSize'), opIn = document.getElementById('uiPopOp');
+  let sel = null, drag = null;
+  const stop = e => { e.stopPropagation(); };
+  ['touchstart','touchmove','touchend','mousedown','mousemove','mouseup','click','wheel','contextmenu'].forEach(t => overlay.addEventListener(t, e => { stop(e); if(e.cancelable) e.preventDefault(); }, { passive:false }));
+  [pop, document.getElementById('uiEditBar')].forEach(p => ['touchstart','touchmove','mousedown','pointerdown'].forEach(t => p.addEventListener(t, stop)));
+
+  function hit(x, y){
+    let best = null, bestA = 1e12;
+    for(const [id] of ITEMS){
+      const el = document.getElementById(id); if(!el) continue;
+      const r = el.getBoundingClientRect(); const pad = 8;
+      if(r.width < 2 || r.height < 2) continue;
+      if(x >= r.left-pad && x <= r.right+pad && y >= r.top-pad && y <= r.bottom+pad){
+        const a = r.width * r.height; if(a < bestA){ bestA = a; best = id; }
+      }
+    }
+    return best;
+  }
+  function select(id){
+    if(sel){ const o = document.getElementById(sel); if(o) o.classList.remove('uiSel'); }
+    sel = id;
+    if(id){ const el = document.getElementById(id); if(el) el.classList.add('uiSel'); }
+  }
+  function showPop(){
+    if(!sel){ pop.style.display = 'none'; return; }
+    const el = document.getElementById(sel), r = el.getBoundingClientRect(), c = get(sel);
+    document.getElementById('uiPopTitle').textContent = (ITEMS.find(i => i[0] === sel) || [0,''])[1];
+    sizeIn.value = Math.round(c.s*100); opIn.value = Math.round(c.o*100);
+    document.getElementById('uiPopSizeV').textContent = sizeIn.value + '%';
+    document.getElementById('uiPopOpV').textContent = opIn.value + '%';
+    pop.style.display = 'block';
+    const pw = 210, ph = pop.offsetHeight || 190, W = innerWidth, H = innerHeight;
+    let x = r.right + 12; if(x + pw > W - 8) x = r.left - pw - 12; if(x < 8) x = Math.max(8, Math.min(W - pw - 8, r.left + r.width/2 - pw/2));
+    let y = r.top + r.height/2 - ph/2; y = Math.max(52, Math.min(H - ph - 8, y));
+    pop.style.left = x + 'px'; pop.style.top = y + 'px';
+  }
+  overlay.addEventListener('pointerdown', e => {
+    stop(e); e.preventDefault();
+    const id = hit(e.clientX, e.clientY);
+    if(!id){ select(null); pop.style.display = 'none'; return; }
+    select(id); const c = get(id);
+    drag = { id, sx:e.clientX, sy:e.clientY, ox:c.x, oy:c.y, moved:false, pid:e.pointerId };
+    try{ overlay.setPointerCapture(e.pointerId); }catch(_){}
+  });
+  overlay.addEventListener('pointermove', e => {
+    stop(e); if(!drag || e.pointerId !== drag.pid) return;
+    const dx = e.clientX - drag.sx, dy = e.clientY - drag.sy;
+    if(!drag.moved && Math.hypot(dx, dy) < 6) return;
+    if(!drag.moved){ drag.moved = true; pop.style.display = 'none'; }
+    const c = get(drag.id); c.x = Math.round(drag.ox + dx); c.y = Math.round(drag.oy + dy);
+    apply(drag.id);
+  });
+  const end = e => { stop(e); if(!drag) return; const d = drag; drag = null; if(d.moved) save(); showPop(); };
+  overlay.addEventListener('pointerup', end); overlay.addEventListener('pointercancel', end);
+
+  sizeIn.addEventListener('input', () => { if(!sel) return; const c = get(sel); c.s = sizeIn.value/100; document.getElementById('uiPopSizeV').textContent = sizeIn.value + '%'; apply(sel); save(); });
+  opIn.addEventListener('input', () => { if(!sel) return; const c = get(sel); c.o = opIn.value/100; document.getElementById('uiPopOpV').textContent = opIn.value + '%'; apply(sel); save(); });
+  document.getElementById('uiPopReset').addEventListener('click', () => { if(!sel) return; delete cfg[sel]; apply(sel); save(); showPop(); });
+  document.getElementById('uiPopClose').addEventListener('click', () => { select(null); pop.style.display = 'none'; });
+  document.getElementById('uiEditResetAll').addEventListener('click', () => { cfg = {}; ITEMS.forEach(([id]) => apply(id)); save(); showPop(); });
+
+  function openEdit(){
+    document.getElementById('settingsPanel').classList.add('hidden');
+    document.body.classList.add('uiEdit');
+    ITEMS.forEach(([id]) => { const el = document.getElementById(id); if(el) el.classList.add('uiEditable'); });
+    select(null); pop.style.display = 'none';
+  }
+  function closeEdit(){
+    document.body.classList.remove('uiEdit');
+    ITEMS.forEach(([id]) => { const el = document.getElementById(id); if(el) el.classList.remove('uiEditable','uiSel'); });
+    select(null); pop.style.display = 'none'; save();
+  }
+  document.getElementById('openUiEdit').addEventListener('click', openEdit);
+  document.getElementById('uiEditDone').addEventListener('click', closeEdit);
+})();
+</script>
 </body>
 </html>
