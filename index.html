@@ -900,6 +900,8 @@
     </div>
     <div class="settingSection">🎛️ الواجهة</div>
     <button id="openUiEdit" type="button" style="width:100%;padding:10px;margin-bottom:8px;border-radius:10px;border:1px solid #889;background:#2b3a55;color:#fff;font-size:14px;font-weight:700">🎛️ تخصيص الأزرار والواجهة</button>
+    <div class="settingSection">🚪 الجلسة</div>
+    <button id="exitRoomBtn" type="button" style="width:100%;padding:12px;margin-bottom:10px;border-radius:12px;border:1px solid #a55;background:linear-gradient(180deg,#e07070,#a02828);color:#fff;font-size:15px;font-weight:800">🚪 الخروج من الغرفة / القائمة الرئيسية</button>
     <button id="closeSettings">إغلاق</button>
   </div>
 </div>
@@ -1156,6 +1158,7 @@ const skyMat = new THREE.ShaderMaterial({
         col = mix(col, col*vec3(.86,.93,1.06), clamp(h,0.,1.)*.45);                 // سمت أعمق زرقة
         col += uSunCol * (pow(sd,64.)*.60 + pow(sd,10.)*.20 + smoothstep(.9993,.9997,sd)*3.0) * uSunAmt; // قرص الشمس وهالتها
         col = mix(col, mix(col, uSunCol, .38), hor * pow(sd,3.) * uSunAmt);         // وهج الأفق نحو الشمس
+        col = mix(col, bottomColor, hor*.30);
         col += vec3(.05,.06,.08) * hor * .5;                                         // غبش الأفق
       }
       gl_FragColor = vec4(min(col, vec3(1.)), 1.0); }`
@@ -1337,6 +1340,7 @@ diffuseColor.rgb = mix(tBs, tSc, tSw);
 { float tLm = dot(diffuseColor.rgb, vec3(.30,.59,.11)); diffuseColor.rgb = mix(vec3(tLm), diffuseColor.rgb, 1.-.22*uHi) * (1.-.24*uHi); } // أعلى جودة: ألوان أرض أهدأ وأغمق وأكثر طبيعية`)
     .replace('#include <fog_fragment>', `#include <fog_fragment>
 float tHk = vDst/(30000. - 9000.*uHi); float tHz = 1.-exp(-tHk*sqrt(tHk));
+tHz = clamp(tHz + uHi*.20*exp(-max(vWP.y,0.)/420.)*(1.-exp(-vDst/5000.)), 0., 1.); // ضباب خفيف قرب الأرض في أعلى جودة
 vec3 tHc = uHaze*vec3(.96,.98,1.);
 { vec3 tD = normalize(vWP - cameraPosition); float tSd = max(dot(tD, uSunD), 0.); tHc = mix(tHc, mix(tHc, uSunC, .55), pow(tSd, 5.)*.55*uHi); } // تشتت ضوء الشمس في الغبش
 gl_FragColor.rgb = mix(gl_FragColor.rgb, tHc, tHz*.9);`)
@@ -1969,6 +1973,7 @@ function applyLightQuality(){
   sun.intensity = p.sunIntensity * (hi ? 1.15 : 1);
   hemiLight.intensity = p.hemiIntensity * (hi ? 0.60 : 1);
   ambientLight.intensity = p.ambientIntensity * (hi ? 0.70 : 1);
+  sun.color.setHex(p.sunColor); if(hi && currentWeather !== 'night') sun.color.lerp(new THREE.Color(1,0.93,0.80), 0.35); // شمس بلون دافئ واقعي
 }
 function applyWeather(type){
   currentWeather = type;
@@ -2656,8 +2661,8 @@ function checkCollisionAndPart(){
   return null;
 }
 
-/* ═══ حد الارتفاع: عند 1500 م تنفجر الطائرة ═══ */
-const MAX_ALTITUDE = 1500;
+/* ═══ حد الارتفاع: عند 3000 م تنفجر الطائرة ═══ */
+const MAX_ALTITUDE = 3000;
 function checkAltitudeLimit(){
   if(!plane.alive || state !== 'playing') return;
   const groundH = terrainHeight(plane.pos.x, plane.pos.z);
@@ -2767,7 +2772,7 @@ function spawnRemoteBullet(px,py,pz,dx,dy,dz){
     px:px, py:py, pz:pz,
     vx:dx*BULLET_SPEED, vy:dy*BULLET_SPEED, vz:dz*BULLET_SPEED,
     qx:_bulletQuat.x, qy:_bulletQuat.y, qz:_bulletQuat.z, qw:_bulletQuat.w,
-    life:BULLET_LIFE, own:false, w:false
+    life:BULLET_LIFE, own:false, w:false, host:!!window._aiMode
   };
   _dummy.position.set(px,py,pz); _dummy.quaternion.copy(_bulletQuat); _dummy.scale.set(1,1,1);
   _dummy.updateMatrix(); bulletMesh.setMatrixAt(idx, _dummy.matrix);
@@ -2868,6 +2873,10 @@ function updateBullets(dt){
     b.px += b.vx*dt; b.py += b.vy*dt; b.pz += b.vz*dt;
     b.life -= dt;
     if(b.life <= 0){ hideBullet(i); changed = true; continue; }
+    if(!b.own && b.host && plane.alive && state === 'playing' && bulletHitsPlane(ox,oy,oz, b.px,b.py,b.pz, plane.pos, plane.quat)){
+      damagePlayer(window.aiDmg || 3); spawnExplosion(b.px, b.py, b.pz, 4, 0.5); cameraShake = Math.max(cameraShake, 0.6);
+      hideBullet(i); changed = true; continue;
+    }
     if(b.own){
       const rm = window.mpRemote;
       if(rm && rm.alive){
@@ -4775,7 +4784,7 @@ function crash(reason){
   else if(reason === 'ocean') reasonTxt = 'خرجت عن الخريطة!';
   else if(reason === 'ground') reasonTxt = 'ارتطمت بالأرض!';
   else if(reason === 'tree') reasonTxt = 'اصطدمت بشجرة!';
-  else if(reason === 'altitude') reasonTxt = '💥 تجاوزت الارتفاع الأقصى 1500م!';
+  else if(reason === 'altitude') reasonTxt = '💥 تجاوزت الارتفاع الأقصى 3000م!';
   else if(reason === 'wingLoss') reasonTxt = '💥 فقدت الجناحين وسقطت!';
   else if(reason === 'shot') reasonTxt = '💥 أسقطتك طائرة الصديق!';
   else if(reason === 'wingTimer') reasonTxt = '💥 انفجرت الطائرة (انتهى وقت الإصلاح)!';
@@ -5163,6 +5172,27 @@ btnSettingsEl.addEventListener('pointerdown', (e)=>{
   settingsPanelEl.classList.remove('hidden');
 });
 closeSettingsEl.addEventListener('click', ()=>{ settingsPanelEl.classList.add('hidden'); });
+(function(){
+  const exitBtn = document.getElementById('exitRoomBtn');
+  if(!exitBtn) return;
+  const goHome = function(e){
+    if(e){ e.preventDefault(); e.stopPropagation(); }
+    try{ settingsPanelEl.classList.add('hidden'); }catch(err){}
+    try{
+      if(typeof mp !== 'undefined' && mp && mp.conn && mp.conn.open){
+        try{ mp.conn.close(); }catch(err){}
+      }
+    }catch(err){}
+    try{
+      if(typeof peer !== 'undefined' && peer && !peer.destroyed){
+        try{ peer.destroy(); }catch(err){}
+      }
+    }catch(err){}
+    location.href = location.pathname + location.search;
+  };
+  exitBtn.addEventListener('click', goHome);
+  exitBtn.addEventListener('pointerup', goHome);
+})();
 settingsPanelEl.addEventListener('pointerdown', (e)=>{
   if(e.target === settingsPanelEl) settingsPanelEl.classList.add('hidden');
 });
@@ -5291,7 +5321,9 @@ function findSpawn(){
 function resetGame(){
   playerHP = PLAYER_MAX_HP; if(window.mpOnDamaged) window.mpOnDamaged(PLAYER_MAX_HP);
   const sp = findSpawn();
-  plane.pos.set(sp.x, sp.h+200, sp.z);
+  /* دائماً على ارتفاع 800م فوق الأرض (حتى بعد انفجار على 3000) */
+  const gH = terrainHeight(sp.x, sp.z);
+  plane.pos.set(sp.x, Math.max(gH, WATER_LEVEL) + 800, sp.z);
   const initYaw = Math.random()*Math.PI*2;
   plane.quat.setFromAxisAngle(AXIS_Y, initYaw);
   plane.pitchRate = 0; plane.rollRate = 0;
@@ -5536,6 +5568,34 @@ setTimeout(onResize, 300);
   background:rgba(8,18,34,.6); border:1px solid rgba(140,220,255,.5); overflow:hidden; display:none; pointer-events:none; }
 #mpHP i{ display:block; height:100%; width:100%; background:linear-gradient(90deg,#ff5a5a,#ffd24a 50%,#5dff8a); transform-origin:left; }
 #mpFlash{ position:fixed; inset:0; z-index:29; pointer-events:none; opacity:0; background:radial-gradient(ellipse at center, rgba(255,0,0,0) 45%, rgba(255,30,30,.55) 100%); transition:opacity .25s; }
+#mpProfile{ width:min(320px,88vw); background:linear-gradient(160deg,rgba(18,40,74,.82),rgba(8,16,32,.78)); border:1px solid rgba(140,200,255,.45);
+  border-radius:18px; padding:14px 14px 12px; gap:10px; box-shadow:0 10px 32px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08); }
+#mpProfile .pfTop{ display:flex; align-items:center; gap:12px; direction:rtl; }
+#pfAvatar{ width:54px; height:54px; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:800; color:#fff;
+  border:2px solid rgba(255,255,255,.65); box-shadow:0 4px 14px rgba(0,0,0,.45); background:linear-gradient(135deg,#3f9cf0,#1f66b8); text-shadow:0 1px 4px rgba(0,0,0,.5); }
+#mpProfile .pfMain{ flex:1; min-width:0; display:flex; flex-direction:column; gap:4px; text-align:right; }
+#mpProfile .mpInput{ text-align:right; font-weight:700; background:rgba(255,255,255,.07); }
+#mpCodeRow{ background:rgba(0,0,0,.25); border-radius:10px; padding:6px 10px; }
+#pfStats{ display:flex; gap:6px; }
+#pfStats div{ flex:1; background:rgba(255,255,255,.06); border:1px solid rgba(160,210,255,.18); border-radius:10px; padding:6px 2px; display:flex; flex-direction:column; align-items:center; }
+#pfStats b{ font-size:17px; color:#ffe08a; } #pfStats small{ font-size:9.5px; color:#9fc7e8; }
+#mpNet{ background:rgba(0,0,0,.22); border-radius:999px; padding:3px 10px; align-self:center; }
+#mpRoomsTitle{ font-size:13px; color:#9fc7e8; margin-top:4px; }
+#mpRooms{ width:min(300px,86vw); display:flex; flex-direction:column; gap:6px; }
+.mpRoom{ display:flex; align-items:center; gap:8px; background:rgba(255,255,255,.07); border:1px solid rgba(160,210,255,.25); border-radius:10px; padding:6px 10px; direction:rtl; }
+.mpRoom .rn{ flex:1; text-align:right; font-weight:700; color:#eaf6ff; font-size:14px; } .mpRoom .rc{ font-family:'Courier New',monospace; color:#ffe08a; font-size:12px; letter-spacing:1px; }
+.mpRoom button{ margin:0 !important; padding:5px 12px !important; font-size:12px !important; border-radius:8px !important; }
+.mpRoom .del{ background:#8b3a3a !important; box-shadow:none !important; color:#fff; }
+.mpRoomEmpty{ font-size:12px; color:#6f8fae; text-align:center; }
+#aiMenu{ background:radial-gradient(ellipse at 50% 35%,#16335c 0%,#0a1426 62%,#050912 100%) !important; z-index:56; gap:12px; }
+#aiLevels{ display:flex; flex-direction:column; gap:10px; width:min(300px,86vw); }
+#aiLevels button{ margin:0 !important; padding:12px 16px !important; font-size:18px !important; display:flex; justify-content:space-between; align-items:center; }
+#aiLevels button small{ font-size:11px; font-weight:500; opacity:.85; }
+#aiLevels .lv_easy{ background:linear-gradient(180deg,#b6f5c4,#43c46a 55%,#1f8f48) !important; }
+#aiLevels .lv_medium{ background:linear-gradient(180deg,#fff3b0,#f0c433 55%,#b98a0a) !important; }
+#aiLevels .lv_hard{ background:linear-gradient(180deg,#ffd0a0,#f08a33 55%,#b85a0a) !important; }
+#aiLevels .lv_insane{ background:linear-gradient(180deg,#ffb0b0,#e8423a 55%,#a01812) !important; color:#fff; }
+#aiMenu #aiBack{ background:linear-gradient(180deg,#e8e8ec,#b0b0b8 55%,#808088) !important; margin-top:4px; }
 #mpHitMark{ position:fixed; left:50%; top:50%; z-index:30; pointer-events:none; opacity:0; transform:translate(-50%,-50%); font-size:30px; color:#ff4d4d; font-weight:900; text-shadow:0 0 8px #000; transition:opacity .15s; }
 </style>
 <script>
@@ -5558,9 +5618,10 @@ if(!/^[A-Z0-9]{6}$/.test(myCode)){ myCode = genCode(); LS.set('f35_code', myCode
 
 const startScreen = $('startScreen'), startBtn = $('startBtn');
 const card = document.createElement('div'); card.id = 'mpProfile';
-card.innerHTML = '<div class="mpLbl">👤 الملف الشخصي</div>' +
-  '<input id="mpName" class="mpInput" maxlength="14" autocomplete="off" spellcheck="false" placeholder="اسمك">' +
+card.innerHTML = '<div class="pfTop"><div id="pfAvatar">ط</div><div class="pfMain"><div class="mpLbl">👤 الملف الشخصي</div>' +
+  '<input id="mpName" class="mpInput" maxlength="14" autocomplete="off" spellcheck="false" placeholder="اسمك"></div></div>' +
   '<div id="mpCodeRow"><span>رمزك</span><b id="mpCode"></b><span id="mpCopy">📋</span></div>' +
+  '<div id="pfStats"><div><b id="pfKills">0</b><small>إسقاط</small></div><div><b id="pfFlights">0</b><small>رحلة</small></div><div><b id="pfBest">0</b><small>أبعد مسافة (كم)</small></div></div>' +
   '<div id="mpNet"></div>';
 startScreen.insertBefore(card, startBtn);
 const fbtn = document.createElement('button'); fbtn.id = 'mpFriendsBtn'; fbtn.textContent = '👥 اللعب مع الأصدقاء';
@@ -5573,6 +5634,7 @@ panel.innerHTML = '<h2>👥 اللعب مع الأصدقاء</h2>' +
   '<input id="mpFLink" class="mpInput" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="الصق رابط دعوة الصديق هنا">' +
   '<div style="font-size:12px;color:#9fc7e8;text-align:center;line-height:1.7">اكتب اسم صديقك، ثم الصق رابط الدعوة الذي أرسله لك.</div>' +
   '<div id="mpMsg"></div>' +
+  '<div id="mpRoomsTitle">🗂️ الغرف المحفوظة</div><div id="mpRooms"></div>' +
   '<div id="mpBtns"><button id="mpGo">ابدأ</button><button id="mpBack">رجوع</button></div>';
 document.body.appendChild(panel);
 const toastEl = document.createElement('div'); toastEl.id = 'mpToast'; document.body.appendChild(toastEl);
@@ -5644,6 +5706,8 @@ function toast(t){
 const nameIn = $('mpName'); nameIn.value = myName; $('mpCode').textContent = myCode;
 nameIn.addEventListener('input', () => { const v = nameIn.value.trim().slice(0,14); if(v){ myName = v; LS.set('f35_name', v); } });
 nameIn.addEventListener('blur', () => { nameIn.value = myName; });
+function paintAvatar(){ const el = $('pfAvatar'); if(!el) return; const n = myName || '؟'; el.textContent = Array.from(n)[0] || '؟'; let h = 0; for(const ch of n) h = (h*31 + ch.charCodeAt(0)) % 360; el.style.background = 'linear-gradient(135deg,hsl(' + h + ',70%,55%),hsl(' + ((h+45)%360) + ',70%,34%))'; }
+paintAvatar(); nameIn.addEventListener('input', paintAvatar);
 function copyFallback(){
   const t = document.createElement('textarea'); t.value = myCode; t.style.cssText = 'position:fixed;opacity:0';
   document.body.appendChild(t); t.select();
@@ -5955,6 +6019,7 @@ function handleInvite(conn, d){
   /* أرسلني جنب صديقي (50م على يمينه) بنفس الاتجاه والارتفاع */
   mp.spawn = { x: s.x + Math.cos(s.yaw)*50, z: s.z - Math.sin(s.yaw)*50, h: s.h, yaw: s.yaw };
   conn.send({ t:'accept', name: myName });
+  try{ saveRoom(R.name, (from.code || String(conn.peer || '').replace(/^f35jet-/, ''))); }catch(e){}
   enterGame();
   toast('👥 انضممت لـ ' + R.name);
   appendChat('', 'انضممت لـ ' + R.name, false, true);
@@ -5966,6 +6031,7 @@ function handleAccept(conn, d){
   mp.hostPending = null; mp.conn = conn;
   R.name = String(d.name || h.name).slice(0,14); R.has = false; R.alive = false; resetRemoteBuf();
   mp.spawn = h.spawn;
+  try{ saveRoom(R.name, String(conn.peer || '').replace(/^f35jet-/, '')); }catch(e){}
   enterGame();
   toast('👥 ' + R.name + ' معك في اللعب');
   appendChat('', R.name + ' معك في اللعب', false, true);
@@ -6036,7 +6102,7 @@ window.findSpawn = function(){
 };
 window.resetGame = function(){
   /* بعد التحطم: ارجع جنب الصديق (رمز أو IP) — حتى لو كان الصديق ميتاً مؤقتاً نستخدم آخر موضع معروف */
-  if(!mp.spawn && mp.conn && mp.conn.open && R.has && (R.lastSeen > 0 || R.alive)){
+  if(!ai.on && !mp.spawn && mp.conn && mp.conn.open && R.has && (R.lastSeen > 0 || R.alive)){
     let fx, fy, fz, fyaw;
     if(R.alive && model.visible){
       fx = model.position.x; fy = model.position.y; fz = model.position.z;
@@ -6049,8 +6115,9 @@ window.resetGame = function(){
     const x = fx + Math.cos(fyaw) * side;
     const z = fz - Math.sin(fyaw) * side;
     const ground = terrainHeight(x, z);
-    const y = Math.max(fy, ground + 150);
-    mp.spawn = { x:x, z:z, h:y - 200, yaw:fyaw };
+    /* دائماً 800م فوق الأرض — لا ترسب على ارتفاع الانفجار 3000 */
+    const y = ground + 800;
+    mp.spawn = { x:x, z:z, h:ground, yaw:fyaw };
   }
   const s = mp.spawn;
   origReset();
@@ -6225,6 +6292,7 @@ function sampleRemote(rt){
 }
 function mpFrame(){
   const now = performance.now(), dtw = (now - lastT)/1000, dt = Math.min(0.1, dtw); lastT = now;
+  if(ai.on){ try{ aiTick(dt); }catch(e){ console.error(e); } }
   const c = mp.conn;
   if(state === 'playing' && plane.alive && playerHP < PLAYER_MAX_HP * 0.5) emitHpSmoke(smkMine, plane.pos, plane.quaternion || plane.quat, dt); else smkMine.has = false;
   window.mpRemote.alive = false;
@@ -6297,6 +6365,152 @@ function mpFrame(){
     if(txt !== lastTxt){ lastTxt = txt; drawLabel(txt); }
   }
 }
+
+/* ═══ الغرف المحفوظة (اللعب مع الأصدقاء) ═══ */
+function loadRooms(){ try{ const r = JSON.parse(LS.get('f35_rooms') || '[]'); return Array.isArray(r) ? r : []; }catch(e){ return []; } }
+function saveRoom(name, code){
+  code = String(code || '').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(!/^[A-Z0-9]{6}$/.test(code) || code === myCode) return;
+  const list = loadRooms().filter(x => x.code !== code);
+  list.unshift({ name:String(name || 'صديق').slice(0,14), code:code, ts:Date.now() });
+  LS.set('f35_rooms', JSON.stringify(list.slice(0,8)));
+  renderRooms();
+}
+function renderRooms(){
+  const box = $('mpRooms'); if(!box) return;
+  const list = loadRooms(); box.innerHTML = '';
+  if(!list.length){ box.innerHTML = '<div class="mpRoomEmpty">لا توجد غرف محفوظة بعد — تُحفظ تلقائياً عند اللعب مع صديق</div>'; return; }
+  list.forEach(r => {
+    const row = document.createElement('div'); row.className = 'mpRoom';
+    row.innerHTML = '<span class="rn"></span><span class="rc"></span><button class="go" type="button">دخول</button><button class="del" type="button">🗑</button>';
+    row.querySelector('.rn').textContent = r.name; row.querySelector('.rc').textContent = r.code;
+    row.querySelector('.go').addEventListener('click', () => { fNameIn.value = r.name; startConnect(r.name, 'f35jet-' + r.code); });
+    row.querySelector('.del').addEventListener('click', () => { LS.set('f35_rooms', JSON.stringify(loadRooms().filter(x => x.code !== r.code))); renderRooms(); });
+    box.appendChild(row);
+  });
+}
+renderRooms();
+
+/* ═══ اللعب الفردي ضد الذكاء الاصطناعي ═══ */
+const AI_LEVELS = {
+  easy:   { name:'سهل',    hp:70,  spd:0.42, turn:0.55, err:0.075, range:900,  fire:[1.0,2.6], cone:0.16, dmg:2, msl:16, mslRange:1300, lead:0,   flare:false },
+  medium: { name:'متوسط',  hp:110, spd:0.55, turn:0.85, err:0.040, range:1100, fire:[1.4,1.8], cone:0.11, dmg:3, msl:10, mslRange:1600, lead:0.5, flare:false },
+  hard:   { name:'صعب',    hp:160, spd:0.68, turn:1.20, err:0.018, range:1400, fire:[2.0,1.1], cone:0.08, dmg:4, msl:6.5,mslRange:1900, lead:0.9, flare:true },
+  insane: { name:'مستحيل', hp:240, spd:0.82, turn:1.70, err:0.006, range:1700, fire:[3.0,0.6], cone:0.05, dmg:5, msl:4,  mslRange:2200, lead:1.0, flare:true }
+};
+const ai = { on:false, lv:null, pos:new THREE.Vector3(), fwd:new THREE.Vector3(0,0,-1), quat:new THREE.Quaternion(), speed:0, hp:0, alive:false, respawnT:0,
+  firing:false, burstT:0, mslCd:6, flareCd:0, wings:0, err:new THREE.Vector3(), errT:0, evadeT:0, evadeDir:new THREE.Vector3(), roll:0 };
+const fakeConn = { open:true, peer:'ai', close(){}, send(d){ aiOnSend(d); } };
+function aiOnSend(d){
+  if(!ai.on || !d) return;
+  if(d.t === 'h') aiDamage(okNum(d.d) ? d.d : 5);
+  else if(d.t === 'mw') ai.wings = 3;
+  else if(d.t === 'mk') aiKill();
+}
+function aiDamage(n){ if(!ai.alive) return; ai.hp -= n; if(ai.hp <= 0) aiKill(); }
+function aiKill(){ if(!ai.alive) return; ai.alive = false; ai.respawnT = 6; ai.firing = false; }
+function aiSpawn(){
+  const L = ai.lv, a = Math.random()*Math.PI*2, d = 2600 + Math.random()*900, lim = WORLD_HALF - 2500;
+  ai.pos.set(clamp(plane.pos.x + Math.cos(a)*d, -lim, lim), 0, clamp(plane.pos.z + Math.sin(a)*d, -lim, lim));
+  ai.pos.y = Math.max(plane.pos.y, terrainHeight(ai.pos.x, ai.pos.z) + 500) + Math.random()*200;
+  ai.fwd.set(plane.pos.x - ai.pos.x, 0, plane.pos.z - ai.pos.z).normalize();
+  ai.speed = L.spd*MAX_SPEED; ai.hp = L.hp; ai.alive = true; ai.wings = 0; ai.firing = false; ai.burstT = 0;
+  ai.mslCd = 5 + Math.random()*4; ai.flareCd = 0; ai.evadeT = 0; ai.roll = 0;
+  R.snap = true; R.buf.length = 0;
+}
+const _a1 = new THREE.Vector3(), _a2 = new THREE.Vector3(), _a3 = new THREE.Vector3(), _a4 = new THREE.Vector3(), _aM = new THREE.Matrix4(), _aQ = new THREE.Quaternion(), _aUp = new THREE.Vector3(0,1,0), _aZ = new THREE.Vector3(0,0,1), _a0 = new THREE.Vector3();
+function aiPush(){
+  _aM.lookAt(_a0.set(0,0,0), ai.fwd, _aUp);
+  ai.quat.setFromRotationMatrix(_aM); _aQ.setFromAxisAngle(_aZ, ai.roll); ai.quat.multiply(_aQ);
+  handleState({ t:'s', ts:performance.now() + 115, p:[ai.pos.x, ai.pos.y, ai.pos.z], q:[ai.quat.x, ai.quat.y, ai.quat.z, ai.quat.w],
+    v:ai.speed, g:ai.firing ? 1 : 0, w:ai.wings, hp:Math.max(0, ai.hp)/ai.lv.hp*PLAYER_MAX_HP, a:ai.alive ? 1 : 0 });
+}
+function aiTick(dt){
+  if(!ai.on || !ai.lv || state === 'menu') return;
+  const L = ai.lv;
+  if(!ai.alive){
+    ai.respawnT -= dt;
+    if(ai.respawnT <= 0 && plane.alive && state === 'playing') aiSpawn(); else aiPush();
+    return;
+  }
+  const P = plane.pos, live = plane.alive && state === 'playing';
+  _a1.copy(P).sub(ai.pos); const dist = Math.max(1, _a1.length()); const toP = _a2.copy(_a1).divideScalar(dist);
+  /* نقطة التصويب مع تقدير حركة اللاعب (حسب المستوى) وخطأ تصويب يتغير */
+  _a3.set(0,0,-1).applyQuaternion(plane.quat).multiplyScalar(plane.speed);
+  const lt = Math.min(1.5, dist/3600)*L.lead;
+  const des = _a4.copy(P).addScaledVector(_a3, lt);
+  ai.errT -= dt; if(ai.errT <= 0){ ai.errT = 0.6 + Math.random()*0.8; ai.err.set(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5).multiplyScalar(2*L.err*dist); }
+  des.add(ai.err).sub(ai.pos);
+  if(!live){ des.copy(ai.fwd).add(_a0.set(-ai.fwd.z, 0, ai.fwd.x).multiplyScalar(0.25)); }
+  else if(dist < 320){ des.copy(ai.fwd); des.y += 0.6; }
+  if(ai.evadeT > 0){ ai.evadeT -= dt; des.copy(ai.evadeDir); }
+  des.normalize();
+  /* تجنب الأرض وحدود الخريطة */
+  const ahY = terrainHeight(ai.pos.x + ai.fwd.x*500, ai.pos.z + ai.fwd.z*500), minY = Math.max(ahY, WATER_LEVEL) + 180;
+  if(ai.pos.y < minY + 120){ des.y = Math.max(des.y, 0.55); des.normalize(); }
+  const lim = WORLD_HALF - 2500;
+  if(Math.abs(ai.pos.x) > lim || Math.abs(ai.pos.z) > lim){ des.set(-ai.pos.x, 0, -ai.pos.z).normalize(); }
+  /* الدوران بحد أقصى حسب المستوى */
+  const ang = Math.acos(clamp(ai.fwd.dot(des), -1, 1)), maxA = L.turn*dt*(ai.wings ? 0.6 : 1);
+  let bank = 0;
+  if(ang > 1e-4){
+    _a0.crossVectors(ai.fwd, des); if(_a0.lengthSq() < 1e-8) _a0.set(0,1,0); _a0.normalize();
+    ai.fwd.applyAxisAngle(_a0, Math.min(ang, maxA)).normalize();
+    bank = clamp(_a0.y * Math.min(1, ang/(maxA*3)), -1, 1) * 1.1;
+  }
+  if(Math.abs(ai.fwd.y) > 0.85){ ai.fwd.y = Math.sign(ai.fwd.y)*0.85; ai.fwd.normalize(); }
+  ai.roll += (bank - ai.roll)*Math.min(1, dt*4);
+  const tgtSp = L.spd*MAX_SPEED*(dist > 2200 ? 1.2 : dist < 500 ? 0.8 : 1)*(ai.wings ? 0.7 : 1);
+  ai.speed += (tgtSp - ai.speed)*Math.min(1, dt*0.5);
+  ai.pos.addScaledVector(ai.fwd, ai.speed*dt);
+  const gh = Math.max(terrainHeight(ai.pos.x, ai.pos.z), WATER_LEVEL); if(ai.pos.y < gh + 40) ai.pos.y = gh + 40;
+  /* إطلاق الرصاص */
+  const angTo = Math.acos(clamp(ai.fwd.dot(toP), -1, 1));
+  if(live && angTo < L.cone && dist < L.range){
+    ai.burstT -= dt; if(ai.burstT <= 0){ ai.firing = !ai.firing; ai.burstT = ai.firing ? L.fire[0] : L.fire[1]; }
+  } else { ai.firing = false; ai.burstT = 0; }
+  /* إطلاق الصواريخ */
+  ai.mslCd -= dt; ai.flareCd -= dt;
+  if(live && ai.mslCd <= 0 && angTo < 0.22 && dist > 500 && dist < L.mslRange){
+    try{ spawnRemoteMissile(ai.pos.x + ai.fwd.x*5, ai.pos.y + ai.fwd.y*5 - 0.5, ai.pos.z + ai.fwd.z*5, ai.fwd.x, ai.fwd.y, ai.fwd.z); }catch(e){}
+    ai.mslCd = L.msl*(0.8 + Math.random()*0.4);
+  }
+  /* مراوغة الصواريخ بالشعلات (صعب ومستحيل) */
+  if(L.flare && ai.flareCd <= 0){
+    for(let i=0;i<MAX_MISSILES;i++){ const m = missileData[i];
+      if(m && m.own && (m.px-ai.pos.x)**2 + (m.py-ai.pos.y)**2 + (m.pz-ai.pos.z)**2 < 1e6){
+        try{ onData(fakeConn, { t:'fl' }); }catch(e){}
+        ai.flareCd = 7; ai.evadeT = 1.4;
+        ai.evadeDir.set(-ai.fwd.z, (Math.random()-0.5)*0.6, ai.fwd.x).multiplyScalar(Math.random() < 0.5 ? -1 : 1).add(ai.fwd.clone().multiplyScalar(0.3)).normalize();
+        break; }
+    }
+  }
+  aiPush();
+}
+function startAI(key){
+  const lv = AI_LEVELS[key]; if(!lv) return;
+  LS.set('f35_aiLv', key);
+  ai.lv = lv; ai.on = true; ai.alive = false; ai.respawnT = 1.5; ai.wings = 0; ai.firing = false;
+  window._aiMode = true; window.aiDmg = lv.dmg;
+  if(mp.conn && mp.conn !== fakeConn){ try{ mp.conn.close(); }catch(e){} }
+  mp.conn = fakeConn; R.name = 'العدو'; R.has = false; R.alive = false; resetRemoteBuf();
+  enterGame();
+  toast('🎯 المستوى: ' + lv.name + ' — قاتل طائرة الذكاء الاصطناعي');
+}
+const aiMenu = document.createElement('div'); aiMenu.className = 'screen hidden'; aiMenu.id = 'aiMenu';
+aiMenu.innerHTML = '<h2>🎯 اختر مستوى الصعوبة</h2><p style="margin:0">ستقاتل طائرة يقودها الذكاء الاصطناعي</p><div id="aiLevels">' +
+  '<button type="button" class="lv_easy" data-lv="easy"><span>🟢 سهل</span><small>بطيء وتصويبه ضعيف</small></button>' +
+  '<button type="button" class="lv_medium" data-lv="medium"><span>🟡 متوسط</span><small>يطاردك ويطلق صواريخ</small></button>' +
+  '<button type="button" class="lv_hard" data-lv="hard"><span>🟠 صعب</span><small>سريع ودقيق ويراوغ</small></button>' +
+  '<button type="button" class="lv_insane" data-lv="insane"><span>🔴 مستحيل</span><small>أسرع وأدق وأشرس</small></button></div>' +
+  '<button type="button" id="aiBack">رجوع</button>';
+document.body.appendChild(aiMenu);
+['pointerdown','keydown','keyup'].forEach(t => aiMenu.addEventListener(t, e => e.stopPropagation()));
+startScreen.addEventListener('click', e => {
+  if(e.target && e.target.closest && e.target.closest('#startBtn')){ e.stopImmediatePropagation(); e.stopPropagation(); e.preventDefault(); aiMenu.classList.remove('hidden'); }
+}, true);
+aiMenu.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', () => { aiMenu.classList.add('hidden'); startAI(b.getAttribute('data-lv')); }));
+$('aiBack').addEventListener('click', () => aiMenu.classList.add('hidden'));
 const origRender = renderer.render;
 renderer.render = function(s, c){ try{ mpFrame(); }catch(e){} return origRender.call(renderer, s, c); };
 
@@ -6315,6 +6529,81 @@ loadPeerLib(startPeer);
 })();
 </script>
 
+<script>
+(function(){
+  /* ═══ نظام الحفظ المحلي ═══ */
+  const KEY = 'f35SaveV1';
+  let S = null; try{ S = JSON.parse(localStorage.getItem(KEY) || 'null'); }catch(e){}
+  if(!S || typeof S !== 'object') S = {};
+  S.set = S.set || {}; S.stats = Object.assign({ kills:0, flights:0, bestKm:0, playSec:0 }, S.stats || {});
+  const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} };
+  const CTRL = { fps:'fpsSelect', quality:'qualitySelect', fov:'fovSlider', viewDist:'viewDistSlider', sens:'sensSlider', vol:'volSlider', camReturn:'camReturnSelect', easy:'easyCtrlSlider' };
+  Object.keys(CTRL).forEach(k => {
+    const el = document.getElementById(CTRL[k]); if(!el) return;
+    const ev = el.tagName === 'SELECT' ? 'change' : 'input';
+    if(S.set[k] != null && String(S.set[k]) !== String(el.value)){
+      el.value = S.set[k];
+      try{ el.dispatchEvent(new Event(ev, { bubbles:true })); }catch(e){}
+    }
+    el.addEventListener(ev, () => { S.set[k] = el.value; save(); });
+  });
+  const paint = () => {
+    const a = document.getElementById('pfKills'), b = document.getElementById('pfFlights'), c = document.getElementById('pfBest');
+    if(a) a.textContent = S.stats.kills; if(b) b.textContent = S.stats.flights; if(c) c.textContent = S.stats.bestKm.toFixed(1);
+  };
+  paint();
+  const ok = window.mpAddKill;
+  window.mpAddKill = function(){ S.stats.kills++; save(); paint(); return ok && ok.apply(this, arguments); };
+  const orr = window.resetGame;
+  window.resetGame = function(){ S.stats.flights++; save(); paint(); return orr.apply(this, arguments); };
+  let tick = 0;
+  setInterval(() => {
+    if(state === 'playing' && plane.alive){
+      S.stats.playSec += 3; const km = plane.distance/1000; if(km > S.stats.bestKm) S.stats.bestKm = km;
+      if(++tick % 5 === 0){ save(); paint(); }
+    }
+  }, 3000);
+  window.addEventListener('pagehide', save);
+
+  /* ═══ سهم الصديق: أخضر (أبعد من 2 كم) ثم أحمر (2 كم فأقل) عند خروجه عن مجال الرؤية ═══ */
+  const st = document.createElement('style');
+  st.textContent = '#friendArrow{position:fixed;left:0;top:0;z-index:21;pointer-events:none;display:none;width:60px;height:70px;margin:-35px 0 0 -30px;text-align:center}' +
+    '#friendArrow svg{width:44px;height:44px;display:block;margin:0 auto;filter:drop-shadow(0 0 6px rgba(0,0,0,.85))}' +
+    '#friendArrow path{stroke:#fff;stroke-width:2;stroke-linejoin:round}' +
+    '#faDist{display:block;font:700 12px sans-serif;color:#fff;text-shadow:0 1px 4px #000;direction:ltr;margin-top:1px}' +
+    '#homeBtn{margin-top:8px}';
+  document.head.appendChild(st);
+  const el = document.createElement('div'); el.id = 'friendArrow';
+  el.innerHTML = '<svg viewBox="0 0 40 40"><path id="faPath" d="M20 3 L36 34 L20 27 L4 34 Z" fill="#2ecc40"/></svg><span id="faDist"></span>';
+  document.body.appendChild(el);
+  const svg = el.querySelector('svg'), pth = document.getElementById('faPath'), txt = document.getElementById('faDist');
+  const v = new THREE.Vector3(), cv = new THREE.Vector3(), nd = new THREE.Vector3();
+  function updArrow(){
+    const rm = window.mpRemote;
+    if(!rm || !rm.alive || state !== 'playing' || !plane.alive || document.body.classList.contains('uiEdit')){ el.style.display = 'none'; return; }
+    v.set(rm.x, rm.y, rm.z);
+    cv.copy(v).applyMatrix4(camera.matrixWorldInverse);
+    const behind = cv.z > 0;
+    if(!behind){ nd.copy(v).project(camera); if(Math.abs(nd.x) < 0.92 && Math.abs(nd.y) < 0.88){ el.style.display = 'none'; return; } }
+    let dx = cv.x, dy = cv.y; if(Math.abs(dx) + Math.abs(dy) < 1e-4){ dx = 0; dy = -1; }
+    const m = Math.hypot(dx, dy); dx /= m; dy /= m;
+    const hw = innerWidth/2 - 60, hh = innerHeight/2 - 85;
+    const t = Math.min(hw/Math.max(1e-4, Math.abs(dx)), hh/Math.max(1e-4, Math.abs(dy)));
+    el.style.left = (innerWidth/2 + dx*t) + 'px'; el.style.top = (innerHeight/2 - dy*t) + 'px';
+    svg.style.transform = 'rotate(' + (Math.atan2(dx, dy)*180/Math.PI) + 'deg)';
+    const dist = v.distanceTo(plane.pos);
+    pth.setAttribute('fill', dist > 2000 ? '#2ecc40' : '#ff3b30');
+    txt.textContent = dist < 1000 ? Math.round(dist) + 'م' : (dist/1000).toFixed(1) + 'كم';
+    el.style.display = 'block';
+  }
+  const orend = renderer.render;
+  renderer.render = function(s, c){ try{ updArrow(); }catch(e){} return orend.call(renderer, s, c); };
+
+  /* زر القائمة الرئيسية في شاشة التحطم */
+  const rb = document.getElementById('retryBtn');
+  if(rb){ const hb = document.createElement('button'); hb.id = 'homeBtn'; hb.textContent = '🏠 القائمة الرئيسية'; rb.after(hb); hb.addEventListener('click', () => location.reload()); }
+})();
+</script>
 <div id="uiEditOverlay"></div>
 <div id="uiEditBar"><span>اسحب أي عنصر لتحريكه · اضغط عليه للتعديل</span><button type="button" class="reset" id="uiEditResetAll">إعادة الكل</button><button type="button" class="done" id="uiEditDone">تم</button></div>
 <div id="uiEditPop"><h4><span id="uiPopTitle"></span><span class="x" id="uiPopClose">✕</span></h4>
