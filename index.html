@@ -377,6 +377,24 @@
     transition: transform .08s ease, filter .12s ease;
   }
   #btnView:active { transform:scale(.9); filter:brightness(1.2); }
+  #btnCtrlMode {
+    position:fixed;
+    right: calc(env(safe-area-inset-right, 0px) + 168px);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 22px);
+    width: 58px; height: 58px; border-radius:50%;
+    border:2px solid rgba(160,160,160,.55);
+    display:flex; align-items:center; justify-content:center; flex-direction:column;
+    font-size:9px; font-weight:800; color:#fff; line-height:1; z-index:21; touch-action:none; user-select:none;
+    text-shadow:0 2px 5px rgba(0,0,0,.85);
+    background: radial-gradient(circle at 35% 30%, rgba(110,110,110,.95), rgba(25,25,25,.95));
+    transition: transform .06s ease, box-shadow .12s ease, border-color .12s ease;
+  }
+  #btnCtrlMode.on {
+    border-color: rgba(70,170,255,.95);
+    background: radial-gradient(circle at 35% 30%, rgba(60,140,220,.95), rgba(8,25,60,.95));
+    box-shadow: 0 0 18px rgba(70,170,255,.6), inset 0 0 12px rgba(120,190,255,.3);
+  }
+  #btnCtrlMode:active { transform:scale(.9); }
   #btnNightVision {
     position:fixed;
     right: calc(env(safe-area-inset-right, 0px) + 98px);
@@ -501,16 +519,16 @@
     box-shadow: 0 0 4px rgba(200,200,200,0.45);
   }
   #scopeOverlay .scopeCrossH {
-    width: min(28vmin, 200px); height: 1.5px;
-    margin-left: calc(min(28vmin, 200px) / -2); margin-top: -0.75px;
+    width: min(4.5vmin, 22px); height: 1.5px;
+    margin-left: calc(min(4.5vmin, 22px) / -2); margin-top: -0.75px;
   }
   #scopeOverlay .scopeCrossV {
-    width: 1.5px; height: min(28vmin, 200px);
-    margin-left: -0.75px; margin-top: calc(min(28vmin, 200px) / -2);
+    width: 1.5px; height: min(4.5vmin, 22px);
+    margin-left: -0.75px; margin-top: calc(min(4.5vmin, 22px) / -2);
   }
   #scopeOverlay .scopeDot {
     position: absolute; left: 50%; top: 50%;
-    width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px;
+    width: 2px; height: 2px; margin: -1px 0 0 -1px;
     border-radius: 50%; background: rgba(240,240,240,0.95);
     box-shadow: 0 0 6px rgba(220,220,220,0.7);
   }
@@ -787,10 +805,73 @@
   #uiEditPop button { margin-top:8px; width:100%; padding:6px; border:0; border-radius:8px; background:#8b3a3a; color:#fff; font-size:12px; font-weight:700; }
   /* شاشة البداية/النهاية: خلفية نظيفة بلا عناصر اللعبة خلفها */
   .screen { background: radial-gradient(ellipse at 50% 35%, #16335c 0%, #0a1426 62%, #050912 100%) !important; }
-  body:has(.screen:not(.hidden)) :is(#hud,#btnSettings,#speedSlider,#zoomSlider,#fuelWrap,#ammoHUD,#btnFire,#btnMissile,#btnFlare,#btnAutoAim,#btnSurrender,#btnView,#btnNightVision,#btnChat,#crosshair,#camDistHUD,#chatFloat) { visibility:hidden !important; }
+  body:has(.screen:not(.hidden)) :is(#hud,#btnSettings,#speedSlider,#zoomSlider,#fuelWrap,#ammoHUD,#btnFire,#btnMissile,#btnFlare,#btnAutoAim,#btnSurrender,#btnView,#btnCtrlMode,#btnNightVision,#btnChat,#crosshair,#camDistHUD,#chatFloat,#dmgNums) { visibility:hidden !important; }
 </style>
 <style>#startScreen:not(.mpReady){opacity:0!important;visibility:hidden;pointer-events:none;transition:none!important}</style>
 <script>setTimeout(function(){var e=document.getElementById('startScreen');if(e)e.classList.add('mpReady');},6000);</script>
+<style id="autoFit">
+:root{--u:1}
+#btnFire,#btnMissile,#btnFlare,#btnAutoAim,#btnView,#btnCtrlMode{width:calc(var(--s)*1px*var(--u));height:calc(var(--s)*1px*var(--u));right:calc(env(safe-area-inset-right,0px) + var(--r)*1px*var(--u));bottom:calc(env(safe-area-inset-bottom,0px) + var(--b)*1px*var(--u));font-size:calc(var(--f,9)*1px*var(--u))}
+#btnFire{--s:74;--r:14;--b:14;--f:10}
+#btnMissile{--s:64;--r:14;--b:100}
+#btnFlare{--s:58;--r:98;--b:155}
+#btnAutoAim{--s:58;--r:98;--b:90}
+#btnView{--s:58;--r:98;--b:22;--f:10}
+#btnCtrlMode{--s:58;--r:168;--b:22}
+#btnFire .fireIcon{font-size:calc(20px*var(--u))}
+#btnMissile .mslIcon{font-size:calc(18px*var(--u))}
+#btnChat{width:calc(64px*var(--u));height:calc(64px*var(--u));left:calc(env(safe-area-inset-left,0px) + 12px*var(--u));bottom:calc(env(safe-area-inset-bottom,0px) + 175px*var(--u));font-size:calc(9px*var(--u))}
+#btnSettings{width:calc(44px*var(--u));height:calc(44px*var(--u));top:calc(env(safe-area-inset-top,0px) + 10px*var(--u));left:calc(env(safe-area-inset-left,0px) + 12px*var(--u));font-size:calc(22px*var(--u))}
+#hud{padding:calc(env(safe-area-inset-top,0px) + 10px*var(--u)) calc(max(env(safe-area-inset-left,0px),env(safe-area-inset-right,0px)) + 62px*var(--u)) 0;gap:calc(8px*var(--u))}
+.statBox{padding:calc(6px*var(--u)) calc(14px*var(--u));min-width:calc(80px*var(--u));border-radius:calc(12px*var(--u))}
+.statBox .lbl{font-size:calc(10px*var(--u))}
+.statBox .val{font-size:calc(15px*var(--u))}
+.statBox .val small{font-size:calc(9px*var(--u))}
+#ammoHUD{left:calc(env(safe-area-inset-left,0px) + 12px*var(--u));bottom:calc(env(safe-area-inset-bottom,0px) + 58px*var(--u));font-size:calc(13px*var(--u))}
+#ammoHUD span{min-width:calc(72px*var(--u))}
+#fuelWrap{left:calc(env(safe-area-inset-left,0px) + 12px*var(--u));bottom:calc(env(safe-area-inset-bottom,0px) + 20px*var(--u));width:calc(150px*var(--u))}
+#speedSlider{right:calc(env(safe-area-inset-right,0px) + 10px*var(--u));width:calc(40px*var(--u))}
+#zoomSlider{left:calc(env(safe-area-inset-left,0px) + 12px*var(--u));width:calc(150px*var(--u))}
+#btnSurrender{bottom:calc(env(safe-area-inset-bottom,0px) + 100px*var(--u));font-size:calc(17px*var(--u))}
+#chatFloat{top:calc(env(safe-area-inset-top,0px) + 58px*var(--u))!important}
+#crosshair{width:calc(9px*var(--u));height:calc(9px*var(--u));margin:calc(-4.5px*var(--u)) 0 0 calc(-4.5px*var(--u))}
+.screen{overflow-y:auto;justify-content:safe center}
+@media (max-height:560px){
+#speedSlider{bottom:calc(env(safe-area-inset-bottom,0px) + 176px*var(--u))}
+#zoomSlider{left:calc(env(safe-area-inset-left,0px) + 84px*var(--u))}
+#chatPanel{bottom:calc(env(safe-area-inset-bottom,0px) + 8px)!important;left:calc(env(safe-area-inset-left,0px) + 84px*var(--u))!important;max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px)}
+#chatLog{max-height:calc(100vh - 140px);max-height:calc(100dvh - 140px);min-height:60px}
+.screen{gap:8px;padding:12px}
+.screen p{line-height:1.5}
+}
+</style>
+<script>
+(function(){
+  var KEY='autoFitV1', R=document.documentElement, t;
+  function on(){ return true; }
+  function calc(){
+    var w=innerWidth, h=innerHeight, coarse=false;
+    try{ coarse=matchMedia('(pointer:coarse)').matches; }catch(e){}
+    var m = coarse ? Math.min(Math.min(screen.width,screen.height), Math.max(w,h)*.6) : Math.min(w,h);
+    var u = on() ? Math.round(Math.max(.7, Math.min(1.4, m/390))*100)/100 : 1;
+    window.__U = u; R.style.setProperty('--u', u);
+    return u;
+  }
+  window.__autoFit = {
+    on:on, calc:calc,
+    refresh:function(){ calc(); if(window.__uiRefit) window.__uiRefit(); },
+    set:function(v){ try{ localStorage.setItem(KEY, v?'1':'0'); }catch(e){} this.refresh(); }
+  };
+  calc();
+  function later(d){ clearTimeout(t); t=setTimeout(function(){
+    var a=document.activeElement; if(a && (a.tagName==='TEXTAREA' || (a.tagName==='INPUT' && a.type==='text'))) return;
+    window.__autoFit.refresh();
+  }, d); }
+  addEventListener('resize', function(){ later(120); });
+  addEventListener('orientationchange', function(){ later(300); });
+  addEventListener('load', function(){ later(50); });
+})();
+</script>
 </head>
 <body>
 
@@ -873,6 +954,7 @@
 <div id="missileWarn">⚠️ صاروخ قادم!</div>
 <div id="btnView">خارجي</div>
 <div id="btnNightVision"><span class="nvTxt">ليلي</span></div>
+<div id="btnCtrlMode"><span style="font-size:18px">🕹️</span><span id="ctrlModeTxt">عادي</span></div>
 <div id="missileNotify">🚀 تم التقاط ذخيرة!</div>
 
 <div id="settingsPanel" class="hidden">
@@ -1150,7 +1232,7 @@ function terrainSlopeAt(x,z){
 
 const app = document.getElementById('app');
 const scene = new THREE.Scene();
-scene.fog = null; // بدون ضباب — رؤية حتى نهاية الخريطة
+scene.fog = new THREE.FogExp2(0xc2d5e8, 0); // كثافته صفر إلا في الجودة العالية
 
 const camera = new THREE.PerspectiveCamera(75, innerWidth/innerHeight, 0.4, 90000);
 const renderer = new THREE.WebGLRenderer({ antialias:false, powerPreference:'high-performance' });
@@ -1188,7 +1270,13 @@ const skyMat = new THREE.ShaderMaterial({
         col += uSunCol * (pow(sd,64.)*.60 + pow(sd,10.)*.20 + smoothstep(.9993,.9997,sd)*3.0) * uSunAmt; // قرص الشمس وهالتها
         col = mix(col, mix(col, uSunCol, .38), hor * pow(sd,3.) * uSunAmt);         // وهج الأفق نحو الشمس
         col = mix(col, bottomColor, hor*.30);
-        col += vec3(.05,.06,.08) * hor * .5;                                         // غبش الأفق
+        col += vec3(.05,.06,.08) * hor * .5;
+        float lowSun = 1. - clamp(uSunDir.y*2.2, 0., 1.);
+        col = mix(col, col*mix(vec3(1.), vec3(1.0,.72,.45), lowSun*.55), hor*.8*uSunAmt);
+        col += uSunCol * pow(sd,3.) * .06 * uSunAmt;
+        float lum = dot(col, vec3(.333)); col = mix(vec3(lum), col, 1.10);
+        col += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898,78.233)))*43758.5453) - .5) / 255.;
+                                                // غبش الأفق
       }
       gl_FragColor = vec4(min(col, vec3(1.)), 1.0); }`
 });
@@ -1997,6 +2085,12 @@ let sunBaseHeight = 900;
 let sunAngleSpd = 0.012;
 
 var qualityHigh = false;
+const HAZE = { normal:0.000045, sunset:0.00007, night:0.00006 };
+window.applyHaze = function(){
+  if(!scene.fog) return;
+  scene.fog.density = qualityHigh ? (HAZE[currentWeather] || 0.00005) : 0;
+  scene.fog.color.copy(skyUniforms.bottomColor.value).lerp(skyUniforms.topColor.value, 0.09);
+};
 function applyLightQuality(){
   const p = WEATHER_PRESETS[currentWeather]; if(!p) return;
   const hi = qualityHigh;
@@ -2004,6 +2098,7 @@ function applyLightQuality(){
   hemiLight.intensity = p.hemiIntensity * (hi ? 0.85 : 1);
   ambientLight.intensity = p.ambientIntensity * (hi ? 0.90 : 1);
   sun.color.setHex(p.sunColor); if(hi && currentWeather !== 'night') sun.color.lerp(new THREE.Color(1,0.93,0.80), 0.35); // شمس بلون دافئ واقعي
+  if(window.applyHaze) window.applyHaze();
 }
 function applyWeather(type){
   currentWeather = type;
@@ -2011,7 +2106,7 @@ function applyWeather(type){
   if(!preset) return;
   skyUniforms.topColor.value.setHex(preset.topColor);
   skyUniforms.bottomColor.value.setHex(preset.bottomColor);
-  if(scene.fog){ scene.fog.color.setHex(preset.fogColor); scene.fog.density = preset.fogDensity; }
+  if(scene.fog){ scene.fog.color.setHex(preset.fogColor); } if(window.applyHaze) window.applyHaze();
   renderer.setClearColor(preset.fogColor);
   sun.color.setHex(preset.sunColor);
   sun.intensity = preset.sunIntensity;
@@ -2052,7 +2147,7 @@ const AXIS_FWD = new THREE.Vector3(0,0,-1);
 
 let canopyMesh = null;
 let flameGroup = null, flameSprites = [], flameScale = 0;
-let nozzleGroup = null, nozzleGlowMat = null, nozzleOpen = 0.8;
+let nozzleGroup = null, nozzleGlowMat = null, nozzleOpen = 0.8, nozPetalGeo = null, nozRim = null, nozGlowDisc = null;
 let wingMslMeshes = [null,null], wingMslHide = [0,0], wingMslNext = 1, wingMslHas = [true,true], lastWingSide = 1;
 let muzzleFlash = null, muzzleFlashTimer = 0;
 const GUN_MUZZLE_LOCAL = { x:0, y:0.02, z:-7.4 };
@@ -2083,10 +2178,10 @@ function makeFlameTexture(){
   return tex;
 }
 
-const DAMAGE_MAX = 480;
-const damageGeo = new THREE.SphereGeometry(1, 6, 5);
+const DAMAGE_MAX = 1400;
+const damageGeo = new THREE.SphereGeometry(1, 28, 20);
 const damageMat = new THREE.MeshBasicMaterial({
-  color: 0xffffff, transparent: true, opacity: 0.95,
+  color: 0xffffff, transparent: true, opacity: 0.62,
   depthWrite: false, fog: false
 });
 const damageMesh = new THREE.InstancedMesh(damageGeo, damageMat, DAMAGE_MAX);
@@ -2146,10 +2241,15 @@ function updateDamageParticles(dt){
       continue;
     }
     d.x += d.vx*dt; d.y += d.vy*dt; d.z += d.vz*dt;
-    const damp = Math.pow(d.isFire ? 0.25 : 0.55, dt);
+    const damp = Math.pow(d.isFire ? 0.25 : (d.smokeKind === 'missile' ? 0.965 : d.smokeKind === 'bullet' ? 0.90 : 0.62), dt);
     d.vx *= damp; d.vz *= damp;
-    d.vy *= d.isFire ? Math.pow(0.5, dt) : Math.pow(0.92, dt);
-    if(!d.isFire) d.vy += 0.6 * dt;
+    d.vy *= d.isFire ? Math.pow(0.5, dt) : Math.pow(d.smokeKind === 'missile' ? 0.985 : d.smokeKind === 'bullet' ? 0.92 : 0.82, dt);
+    if(!d.isFire) d.vy += (d.smokeKind === 'missile' ? 0.035 : d.smokeKind === 'bullet' ? 0.10 : 0.28) * dt;
+    if(d.smokeKind === 'missile' || d.smokeKind === 'bullet'){
+      d.phase = (d.phase||0) + dt*(d.smokeKind === 'missile' ? 1.8 : 2.5);
+      d.x += Math.sin(d.phase)*d.drift*dt;
+      d.y += Math.cos(d.phase*0.73)*d.drift*0.55*dt;
+    }
     const lifeT = 1 - d.life/d.maxLife;
     let r, g, b, sz;
     if(d.isFire){
@@ -2160,14 +2260,32 @@ function updateDamageParticles(dt){
       const intensity = lifeT > 0.7 ? (1 - (lifeT-0.7)/0.3) : 1.0;
       r *= intensity; g *= intensity; b *= intensity;
     } else {
-      sz = d.size * (1 + lifeT*2.2);
-      const g0 = 0.10 + lifeT*0.55;
-      const fade = lifeT > 0.6 ? (1 - (lifeT-0.6)/0.4) : 1.0;
-      r = g0 * 0.96 * fade; g = g0 * 0.98 * fade; b = g0 * 1.05 * fade;
+      const missileSmoke = d.smokeKind === 'missile';
+      const bulletSmoke = d.smokeKind === 'bullet';
+      sz = d.size * (1 + lifeT*(missileSmoke ? 1.45 : bulletSmoke ? 0.25 : (d.smokeColor ? (d.smokeColor > 0.7 ? 1.9 : 1.25) : 2.2)));
+      const fadeStart = missileSmoke ? 0.84 : bulletSmoke ? 0.30 : (d.smokeColor ? 0.72 : 0.6);
+      const fade = lifeT > fadeStart ? (1 - (lifeT-fadeStart)/(1-fadeStart)) : 1.0;
+      const g0 = d.smokeColor != null ? d.smokeColor : (0.10 + lifeT*0.55);
+      r = g0 * 0.96 * fade; g = g0 * 0.98 * fade; b = Math.min(1,g0 * (d.smokeColor > 0.7 ? 1.08 : 1.05)) * fade;
     }
     _dummy.position.set(d.x, d.y, d.z);
-    _dummy.scale.setScalar(Math.max(0.05, sz));
-    _dummy.quaternion.identity();
+    if(!d.isFire && (d.smokeKind === 'missile' || d.smokeKind === 'bullet')){
+      /* دخان الصاروخ كتل سحابية منتفخة ومتداخلة، لا أنبوب ولا خط مستقيم */
+      const isMissile = d.smokeKind === 'missile';
+      if(isMissile){
+        const wobble = 0.88 + 0.24*Math.sin(d.phase*1.7);
+        _dummy.scale.set(sz*1.18*wobble, sz*0.92*wobble, sz*1.32*wobble);
+        _dummy.quaternion.setFromUnitVectors(_forwardZ, _smokeDirTmp.set(d.dirX||0,d.dirY||0,d.dirZ||1).normalize());
+      } else {
+        /* نفثات المدفع صغيرة ومستديرة وتختفي بعد نصف ثانية */
+        const wobble = 0.90 + 0.20*Math.sin(d.phase*2.1);
+        _dummy.scale.setScalar(Math.max(0.04,sz*wobble));
+        _dummy.quaternion.identity();
+      }
+    } else {
+      _dummy.scale.setScalar(Math.max(0.05, sz));
+      _dummy.quaternion.identity();
+    }
     _dummy.updateMatrix();
     damageMesh.setMatrixAt(i, _dummy.matrix);
     damageMesh.instanceColor.setXYZ(i, Math.min(1,r), Math.min(1,g), Math.min(1,b));
@@ -2389,12 +2507,27 @@ function updateActiveBreaks(dt){
   const nozShell = new THREE.CylinderGeometry(0.33,0.34,0.26,24); nozShell.rotateX(Math.PI/2);
   const nozBase = new THREE.Mesh(nozShell, nozBodyM); nozBase.position.set(0,0.02,7.34); planeInner.add(nozBase);
   nozzleGroup = new THREE.Group(); nozzleGroup.position.set(0,0.02,7.60); planeInner.add(nozzleGroup);
-  const nozCone = new THREE.CylinderGeometry(0.27,0.33,0.50,24,1,true); nozCone.rotateX(Math.PI/2);
-  nozzleGroup.add(new THREE.Mesh(nozCone, nozMetal));
-  const nozRing = new THREE.Mesh(new THREE.TorusGeometry(0.275,0.022,6,28), nozRingM); nozRing.position.z = 0.25; nozzleGroup.add(nozRing);
-  nozzleGlowMat = new THREE.MeshBasicMaterial({ color: 0xff8a30, transparent: true, opacity: 0.55, side: THREE.DoubleSide, fog: false });
-  const nozGlow = new THREE.Mesh(new THREE.CircleGeometry(0.27,24), nozzleGlowMat);
-  nozGlow.position.z = 0.05; nozzleGroup.add(nozGlow);
+  { /* فوهة واقعية: صفّان من الريش المعدنية (16+16) + مخروط الذيل + حلقة توهج — تنفرج عند نقص السرعة وتنغلق عند زيادتها */
+    const NP = 16, pos = new Float32Array(NP*2*4*3), col = new Float32Array(NP*2*4*3), idx = [];
+    for(let p=0;p<NP*2;p++){ const v = p*4, L = p >= NP ? 1 : 0, k = p % NP;
+      idx.push(v,v+1,v+2, v,v+2,v+3);
+      const b = L ? 0.16 : (k % 2 ? 0.50 : 0.62), h = L ? 0.10 : 0.30;
+      const C = [[b,b,b*1.06],[b,b,b*1.06],[h*1.6,h*1.2,h],[h*1.6,h*1.2,h]];
+      for(let j=0;j<4;j++) col.set(C[j], (v+j)*3); }
+    nozPetalGeo = new THREE.BufferGeometry();
+    nozPetalGeo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+    nozPetalGeo.setAttribute('color', new THREE.BufferAttribute(col,3));
+    nozPetalGeo.setIndex(idx);
+    const petals = new THREE.Mesh(nozPetalGeo, new THREE.MeshPhongMaterial({ vertexColors:true, side:THREE.DoubleSide, specular:0x777777, shininess:40, flatShading:true }));
+    petals.frustumCulled = false; nozzleGroup.add(petals);
+    const dk = new THREE.MeshPhongMaterial({ color:0x1a1b1e, specular:0x222222, flatShading:true, side:THREE.DoubleSide });
+    const can = new THREE.Mesh(new THREE.CylinderGeometry(0.345,0.355,0.09,28,1,true), dk); can.rotation.x = Math.PI/2; can.position.z = -0.27; nozzleGroup.add(can);
+    const tcone = new THREE.Mesh(new THREE.ConeGeometry(0.07,0.30,12), dk); tcone.rotation.x = Math.PI/2; tcone.position.z = -0.08; nozzleGroup.add(tcone);
+    const fh = new THREE.Mesh(new THREE.TorusGeometry(0.17,0.012,6,24), dk); fh.position.z = -0.14; nozzleGroup.add(fh);
+    nozzleGlowMat = new THREE.MeshBasicMaterial({ color:0xff8a30, transparent:true, opacity:0.55, side:THREE.DoubleSide, fog:false });
+    nozGlowDisc = new THREE.Mesh(new THREE.CircleGeometry(0.27,24), nozzleGlowMat); nozGlowDisc.position.z = -0.02; nozzleGroup.add(nozGlowDisc);
+    nozRim = new THREE.Mesh(new THREE.TorusGeometry(0.27,0.012,6,32), nozzleGlowMat); nozzleGroup.add(nozRim);
+  }
   // حلقات فتحات الهواء وأنف الرادار الداكن
   const radome = new THREE.Mesh(new THREE.SphereGeometry(1, 12, 10), LM({ color: 0x3a3f46 }));
   radome.scale.set(0.12,0.10,0.55); radome.position.set(0,0.02,-7.15); planeInner.add(radome);
@@ -2440,7 +2573,7 @@ function updateActiveBreaks(dt){
 
   const flashMat = new THREE.MeshBasicMaterial({ color:0xffdd44, transparent:true, opacity:0,
     blending:THREE.AdditiveBlending, depthWrite:false, fog:false });
-  muzzleFlash = new THREE.Mesh(new THREE.SphereGeometry(0.20,8,6), flashMat);
+  muzzleFlash = new THREE.Mesh(new THREE.SphereGeometry(0.20,8,6), flashMat); muzzleFlash.renderOrder = 3;
   muzzleFlash.position.set(0, 0.02, -7.55);
   planeInner.add(muzzleFlash);
 
@@ -2499,49 +2632,81 @@ function makeFlameGrad(stops){
   x.fillStyle = g; x.fillRect(0,0,4,128);
   const t = new THREE.CanvasTexture(c); return t;
 }
+const flameU = { uTime:{ value:0 }, uThr:{ value:0 } };
+const FLAME_VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.0); }`;
+const FLAME_FS = `varying vec2 vUv; uniform float uTime, uThr, uCore;
+float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+  return mix(mix(h(i),h(i+vec2(1.0,0.0)),f.x), mix(h(i+vec2(0.0,1.0)),h(i+vec2(1.0,1.0)),f.x), f.y); }
+void main(){
+  float t = vUv.y;
+  vec2 q = vec2(cos(vUv.x*6.2832), sin(vUv.x*6.2832));
+  float sp = 5.0 + uThr*9.0;
+  float tur = n(q*1.6 + vec2(t*4.0 - uTime*sp, uTime*0.7))*0.6 + n(q*3.1 + vec2(t*9.0 - uTime*sp*2.0, -uTime))*0.4;
+  float body = smoothstep(0.0,0.04,t) * pow(1.0-t, 1.3) * (0.45 + tur);
+  vec3 outer = mix(vec3(0.30,0.45,1.0), mix(vec3(1.0,0.30,0.05), vec3(1.0,0.78,0.38), smoothstep(0.6,0.0,t)), smoothstep(0.2,0.7,uThr));
+  vec3 inner = mix(vec3(0.6,0.75,1.0), vec3(1.0), smoothstep(0.55,0.0,t));
+  gl_FragColor = vec4(mix(outer, inner, uCore) * (1.0 + uThr*0.6), body);
+}`;
 function initRealFlame(){
   flameInit = true;
   for(const f of flameSprites) f.sprite.visible = false;
-  const mk = (tex, op) => new THREE.Mesh(
-    (()=>{ const g = new THREE.ConeGeometry(1,1,20,1,true); g.translate(0,0.5,0); g.rotateX(Math.PI/2); return g; })(),
-    new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-  flameOuter = mk(makeFlameGrad([[0,'rgba(255,205,120,0.95)'],[0.22,'rgba(255,140,45,0.75)'],[0.6,'rgba(235,70,20,0.35)'],[1,'rgba(160,30,10,0)']]), 1);
-  flameCore = mk(makeFlameGrad([[0,'rgba(235,245,255,1)'],[0.2,'rgba(150,190,255,0.85)'],[0.55,'rgba(110,150,255,0.3)'],[1,'rgba(90,120,255,0)']]), 1);
-  flameGroup.add(flameOuter); flameGroup.add(flameCore);
-  setTimeout(function(){ flameGroup.traverse(function(o){ o.renderOrder = 3; }); }, 0);
+  const prof = [];
+  for(let i=0;i<=24;i++){ const t = i/24; prof.push(new THREE.Vector2(Math.max(0.0001, (1-Math.pow(t,1.5))*(1+0.2*Math.sin(Math.PI*Math.min(1,t/0.4)))), t)); }
+  const lg = new THREE.LatheGeometry(prof, 28); lg.rotateX(Math.PI/2);
+  const mk = core => new THREE.Mesh(lg, new THREE.ShaderMaterial({
+    uniforms:{ uTime:flameU.uTime, uThr:flameU.uThr, uCore:{ value:core } },
+    vertexShader:FLAME_VS, fragmentShader:FLAME_FS,
+    transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide, fog:false }));
+  flameOuter = mk(0); flameCore = mk(1);
+  flameHalo = new THREE.Sprite(new THREE.SpriteMaterial({ map:makeFlameTexture(), transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, fog:false }));
+  flameHalo.position.z = -0.16;
+  flameGroup.add(flameOuter, flameCore, flameHalo);
   const dTex = makeFlameTexture();
   for(let i=0;i<5;i++){
-    const m = new THREE.SpriteMaterial({ map: dTex, color: 0xffe9c4, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+    const m = new THREE.SpriteMaterial({ map:dTex, color:0xcfe0ff, transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, fog:false });
     const sp = new THREE.Sprite(m); flameGroup.add(sp); flameDiamonds.push(sp);
   }
+  setTimeout(function(){ flameGroup.traverse(function(o){ o.renderOrder = 3; }); }, 0);
+}
+let _nzN = -9;
+function updateNozzlePetals(n){
+  if(!nozPetalGeo || Math.abs(n - _nzN) < 0.002) return; _nzN = n;
+  const u = Math.min(1, Math.max(0, (n - 0.82)/0.30)), E = 0.225 + u*0.105, a = nozPetalGeo.attributes.position.array, hw = Math.PI/16*1.02;
+  for(let p=0;p<32;p++){ const L = p >= 16 ? 1 : 0, th = ((p % 16) + 0.5*L)*Math.PI/8, R = 0.33 - L*0.012, Re = E - L*0.012, dz = Math.sqrt(Math.max(0.01, 0.2704 - (R-Re)*(R-Re)));
+    const rr = [R,R,Re,Re], zz = [-0.26,-0.26,-0.26+dz,-0.26+dz], ss = [-hw,hw,hw,-hw];
+    for(let j=0;j<4;j++){ const o = (p*4+j)*3, t = th + ss[j]; a[o] = Math.cos(t)*rr[j]; a[o+1] = Math.sin(t)*rr[j]; a[o+2] = zz[j]; } }
+  nozPetalGeo.attributes.position.needsUpdate = true;
+  const ze = -0.26 + Math.sqrt(0.2704 - (0.33-E)*(0.33-E)), sc = E/0.27;
+  if(nozRim){ nozRim.position.z = ze; nozRim.scale.set(sc, sc, 1); }
+  if(nozGlowDisc) nozGlowDisc.scale.setScalar(sc*0.95);
 }
 function updateFlameRealistic(dt){
   const thr = Math.min(1, Math.max(0, (flameScale-0.12)/1.15));
+  const ab = Math.pow(thr, 2.2);
   if(nozzleGroup){ // الفوهة تنفرج عند السرعة المنخفضة وتنكمش مع زيادة السرعة
     const tgt = 1.12 - thr*0.30;
     nozzleOpen += (tgt - nozzleOpen) * Math.min(1, dt*2.2);
-    nozzleGroup.scale.set(nozzleOpen, nozzleOpen, 1);
+    updateNozzlePetals(nozzleOpen);
     if(nozzleGlowMat) nozzleGlowMat.opacity = 0.10 + thr*0.75;
   }
   if(!flameGroup) return;
   if(!flameInit) initRealFlame();
-  const fl = 0.90 + Math.random()*0.20, fl2 = 0.88 + Math.random()*0.24;
-  const r = 0.27*nozzleOpen;
-  const ab = thr*thr; // الشعلة الكاملة تظهر فقط مع القوة العالية
-  const L = (0.25 + ab*8.5 + thr*0.9) * fl;
-  flameOuter.scale.set(r*(1.05-0.1*ab), r*(1.05-0.1*ab), L);
-  flameOuter.material.opacity = (0.30 + ab*0.70) * (0.9 + Math.random()*0.15);
-  flameCore.scale.set(r*0.62, r*0.62, L*0.52*fl2);
-  flameCore.material.opacity = 0.55 + thr*0.45;
-  flameOuter.rotation.z += dt*3; flameCore.rotation.z -= dt*5;
+  const T = (flameU.uTime.value += dt); flameU.uThr.value = thr;
+  const fl = 1 + 0.05*Math.sin(T*43) + 0.04*Math.sin(T*71 + 1.3) + 0.03*Math.sin(T*113);
+  const r = 0.27*nozzleOpen, L = (0.35 + thr*1.1 + ab*4.6) * fl;
+  const ro = r*(0.80 + 0.12*thr), rc = r*0.45*(0.8 + 0.3*thr);
+  flameOuter.scale.set(ro, ro, L); flameCore.scale.set(rc, rc, L*0.5);
+  flameOuter.rotation.z += dt*2; flameCore.rotation.z -= dt*3.5;
+  flameHalo.scale.setScalar(r*1.8*(0.95 + 0.05*Math.sin(T*57)));
+  flameHalo.material.opacity = 0.22 + 0.6*thr;
   for(let i=0;i<flameDiamonds.length;i++){
-    const d = flameDiamonds[i];
-    const zz = (0.9 + i*1.25) * (0.55 + ab*0.7);
-    d.visible = ab > 0.35 && zz < L*0.85;
+    const d = flameDiamonds[i], zz = (0.5 + i*0.75)*(0.55 + 0.6*ab);
+    d.visible = ab > 0.25 && zz < L*0.85;
     d.position.set(0,0,zz);
-    const sz = r*(1.5 - i*0.18)*(0.85+Math.random()*0.3);
+    const sz = r*(1.2 - i*0.16)*(0.9 + 0.2*Math.sin(T*90 + i*2));
     d.scale.set(sz, sz, 1);
-    d.material.opacity = Math.min(1, (ab-0.3)*1.6) * (0.55 - i*0.07);
+    d.material.opacity = Math.min(1, (ab-0.2)*2) * (0.6 - i*0.09);
   }
   flameGroup.visible = flameScale > 0.03;
 }
@@ -2714,8 +2879,8 @@ function removeMeteor(){} // stub
 function updateMeteor(dt){ checkAltitudeLimit(); }
 
 const MAX_BULLETS = 500;
-const BULLET_SPEED = 3600;
-const BULLET_LIFE  = 5.5;
+const BULLET_SPEED = 12000;
+const BULLET_LIFE  = 1.9;
 const BULLET_LENGTH = 42;
 const FIRE_RATE = 16;
 const MAG_SIZE = 60;
@@ -2763,26 +2928,42 @@ bulletMesh.instanceMatrix.needsUpdate = true;
 const _bulletDir = new THREE.Vector3();
 const _bulletQuat = new THREE.Quaternion();
 const _forwardZ = new THREE.Vector3(0,0,1);
+const _smokeDirTmp = new THREE.Vector3();
 const _spawnStart = new THREE.Vector3();
 
 let gunSideFP = 1;
+function spawnWeaponSmokeAt(x,y,z,kind,dirX=0,dirY=0,dirZ=0){
+  if(damageFree.length === 0) return;
+  const idx = damageFree.pop();
+  const missile = kind === 'missile';
+  const side = missile ? (0.48 + Math.random()*0.72) : (0.10 + Math.random()*0.12);
+  const up = missile ? (0.35 + Math.random()*0.62) : (0.06 + Math.random()*0.10);
+  const life = missile ? 2.15 + Math.random()*0.75 : (0.68 + Math.random()*0.12);
+  const puff = missile ? (0.58 + Math.random()*0.82) : (0.095 + Math.random()*0.055);
+  const sx = (Math.random()-0.5)*side, sy = (Math.random()-0.5)*up;
+  const sz = (Math.random()-0.5)*side;
+  damageData[idx] = {
+    x:x + sx, y:y + sy, z:z + sz,
+    vx: -dirX*(missile?0.72:1.1) + (Math.random()-0.5)*(missile?1.25:0.42),
+    vy: -dirY*(missile?0.72:0.55) + (Math.random()-0.5)*(missile?0.95:0.30),
+    vz: -dirZ*(missile?0.72:1.1) + (Math.random()-0.5)*(missile?1.25:0.42),
+    life, maxLife:life, isFire:false,
+    smokeKind: missile ? 'missile' : 'bullet',
+    dirX, dirY, dirZ,
+    size:puff,
+    smokeColor: missile ? (0.88+Math.random()*0.10) : (0.20+Math.random()*0.13),
+    phase: Math.random()*Math.PI*2,
+    drift: missile ? 0.42+Math.random()*0.42 : 0.12
+  };
+}
 function spawnBullet(){
   if(bulletFree.length === 0) return;
   const idx = bulletFree.pop();
-  if(viewMode === 'first'){
-    /* منظور الطيار: الرصاص يخرج من جانبي الأنف ويتقارب أمامك فيُرى بوضوح */
-    gunSideFP = -gunSideFP;
-    _spawnOffset.set(gunSideFP*1.25*PLANE_SCALE, -0.20*PLANE_SCALE, -5.6*PLANE_SCALE);
-    _bulletDir.set(-gunSideFP*1.25, 0.22, -694.4).normalize();
-    _bulletDir.applyQuaternion(plane.quat);
-    _spawnOffset.applyQuaternion(plane.quat);
-    _spawnStart.copy(plane.pos).add(_spawnOffset);
-  } else {
-    _spawnOffset.set(GUN_MUZZLE_LOCAL.x*PLANE_SCALE, GUN_MUZZLE_LOCAL.y*PLANE_SCALE, GUN_MUZZLE_LOCAL.z*PLANE_SCALE);
-    _spawnOffset.applyQuaternion(plane.quat);
-    _spawnStart.copy(plane.pos).add(_spawnOffset);
-    _bulletDir.copy(AXIS_FWD).applyQuaternion(plane.quat);
-  }
+  /* كل الطلقات تخرج من فوهة المدفع الوحيدة، في المنظورين معاً */
+  _spawnOffset.set(GUN_MUZZLE_LOCAL.x*PLANE_SCALE, GUN_MUZZLE_LOCAL.y*PLANE_SCALE, GUN_MUZZLE_LOCAL.z*PLANE_SCALE);
+  _spawnOffset.applyQuaternion(plane.quat);
+  _spawnStart.copy(plane.pos).add(_spawnOffset);
+  _bulletDir.copy(AXIS_FWD).applyQuaternion(plane.quat);
   if(autoAim.on){ _bulletDir.set(autoAim.x - _spawnStart.x, autoAim.y - _spawnStart.y, autoAim.z - _spawnStart.z).normalize(); }
   const spread = 0.003;
   _bulletDir.x += (Math.random()-0.5)*spread;
@@ -2797,7 +2978,7 @@ function spawnBullet(){
     life:BULLET_LIFE, own:true, w:false
   };
   _dummy.position.set(_spawnStart.x, _spawnStart.y, _spawnStart.z);
-  _dummy.quaternion.copy(_bulletQuat); _dummy.scale.set(2.2, 2.2, 2.8);
+  _dummy.quaternion.copy(_bulletQuat); _dummy.scale.set(2.2, 2.2, 10.0);
   _dummy.updateMatrix(); bulletMesh.setMatrixAt(idx, _dummy.matrix);
   bulletMesh.instanceMatrix.needsUpdate = true;
 }
@@ -2874,10 +3055,14 @@ function pointInPlaneBody(lx, ly, lz){
 }
 function bulletHitsPlane(ox,oy,oz, bx,by,bz, pos, quat){
   if(!pos || !quat) return false;
+  // فحص سريع للمسافة من مركز الطائرة: يشمل الجناحين والذيل قبل الفحص الدقيق.
+  if(segDist2(ox,oy,oz,bx,by,bz,pos.x,pos.y,pos.z) > 121) return false;
   _hitInvQ.copy(quat).invert();
-  // عيّنات على مسار الرصاصة في هذا الإطار
-  for(let s = 0; s <= 4; s++){
-    const t = s / 4;
+  // الرصاصة سريعة جداً؛ نزيد العينات حسب طول مسارها حتى لا تقفز من خلال جسم الطائرة.
+  const pathLen = Math.hypot(bx-ox, by-oy, bz-oz);
+  const steps = Math.max(12, Math.ceil(pathLen / 1.25));
+  for(let s = 0; s <= steps; s++){
+    const t = s / steps;
     _hitLocal.set(
       ox + (bx - ox) * t - pos.x,
       oy + (by - oy) * t - pos.y,
@@ -2927,7 +3112,7 @@ function updateBullets(dt){
         if(bulletHitsPlane(ox,oy,oz, b.px,b.py,b.pz, window._rmHitPos, window._rmHitQuat)){
           spawnExplosion(b.px, b.py, b.pz, 4, 0.5);
           hideBullet(i); changed = true;
-          if(window.mpOnMyHit) window.mpOnMyHit();
+          if(window.mpOnMyHit) window.mpOnMyHit((window.rollMyDmg ? window.rollMyDmg() : 10 + Math.floor(Math.random()*11)), rm.x, rm.y, rm.z);
           continue;
         }
       }
@@ -2948,8 +3133,9 @@ function updateBullets(dt){
     }
     _dummy.position.set(b.px, b.py, b.pz);
     _dummy.quaternion.set(b.qx, b.qy, b.qz, b.qw);
-    const sc = b.own ? 2.2 : 1.4;
-    _dummy.scale.set(sc, sc, b.own ? 2.8 : 1.6); _dummy.updateMatrix();
+    const _dk = Math.max(1, Math.hypot(b.px-camera.position.x, b.py-camera.position.y, b.pz-camera.position.z) / 450);
+    const sc = (b.own ? 2.2 : 1.4) * _dk;
+    _dummy.scale.set(sc, sc, b.own ? 10.0 : 5.0); _dummy.updateMatrix();
     bulletMesh.setMatrixAt(i, _dummy.matrix); changed = true;
   }
   if(changed) bulletMesh.instanceMatrix.needsUpdate = true;
@@ -2986,10 +3172,23 @@ function updateGun(dt){
 
   if(magAmmo <= 0 && reserveAmmo > 0){ startReload(); fireTimer = 0; gunLoopStop(); return; }
   if(!firingHeld || state !== 'playing' || !plane.alive || magAmmo <= 0){ fireTimer = 0; gunLoopStop(); return; }
+  /* حدّث مؤقّت الرشاش كل إطار أثناء الضغط حتى لا يوقفه تأخر إطار عابر */
+  gunKeepT = performance.now();
+  if(gunLoopOn && gunLoopGain && audioCtx){ gunLoopGain.gain.setTargetAtTime(0.30*A10_VOL*gunViewVolume(), audioCtx.currentTime, 0.035); }
+  if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(()=>{});
   fireTimer -= dt;
   let safety = 0;
   while(fireTimer <= 0 && safety < 8 && magAmmo > 0){
     spawnBullet(); playGunshot(); muzzleFlashTimer = 0.04;
+    for(let smokeN=0; smokeN<12; smokeN++){
+      const back = smokeN*0.14;
+      spawnWeaponSmokeAt(
+        _spawnStart.x-_bulletDir.x*back,
+        _spawnStart.y-_bulletDir.y*back,
+        _spawnStart.z-_bulletDir.z*back,
+        'bullet',_bulletDir.x,_bulletDir.y,_bulletDir.z
+      );
+    }
     magAmmo--;
     fireTimer += 1/FIRE_RATE; safety++;
   }
@@ -3111,6 +3310,7 @@ const _mslTgt = new THREE.Vector3();
 const _mslFwd = new THREE.Vector3();
 const _mslQuat = new THREE.Quaternion();
 const _mslTmp = new THREE.Vector3();
+const _mTP = new THREE.Vector3(), _mTG = new THREE.Vector3(), _mLD = new THREE.Vector3(), _mIQ = new THREE.Quaternion();
 
 const MSL_GEO = (function(){
   const body = new THREE.CylinderGeometry(0.22, 0.28, 3.6, 8, 1);
@@ -3138,14 +3338,14 @@ const MSL_GEO = (function(){
   g.computeVertexNormals();
   return g;
 })();
-const MSL_MAT = new THREE.MeshBasicMaterial({ color: 0xddccaa, fog: false });
+const MSL_MAT = new THREE.MeshBasicMaterial({ color: 0xddccaa, fog: false, transparent: true });
 const missileMesh = new THREE.InstancedMesh(MSL_GEO, MSL_MAT, MAX_MISSILES);
-missileMesh.frustumCulled = false;
+missileMesh.frustumCulled = false; missileMesh.renderOrder = 3;
 scene.add(missileMesh);
 const missileFlameMesh = (function(){
   const pos = [], col = [], idx = []; let off = 0;
   function addCone(r, len, c0, c1){
-    const g = new THREE.ConeGeometry(r, len, 10, 1, true); g.translate(0, len/2, 0); g.rotateX(Math.PI/2);
+    const g = new THREE.ConeGeometry(r, len, 14, 1, true); g.translate(0, len/2, 0); g.rotateX(Math.PI/2);
     const pa = g.attributes.position.array, ia = g.index.array;
     for(let i=0;i<pa.length;i+=3){
       const t = Math.min(1, Math.max(0, pa[i+2]/len));
@@ -3155,8 +3355,9 @@ const missileFlameMesh = (function(){
     for(let i=0;i<ia.length;i++) idx.push(ia[i] + off);
     off += pa.length/3;
   }
-  addCone(0.36, 1.0, [1.0,0.55,0.15], [0.25,0.03,0.0]);   // الشعلة البرتقالية الخارجية
-  addCone(0.17, 0.55, [1.0,1.0,0.85], [0.9,0.45,0.05]);    // القلب الأبيض الأصفر
+  addCone(0.50, 1.0, [1.0,0.42,0.08], [0.30,0.03,0.0]);   // الشعلة الخارجية الحمراء-البرتقالية
+  addCone(0.30, 0.78, [1.0,0.78,0.28], [0.85,0.28,0.03]);  // الطبقة الوسطى الصفراء
+  addCone(0.14, 0.46, [1.0,1.0,0.96], [1.0,0.72,0.18]);    // القلب الأبيض الساخن
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3));
   g.setAttribute('color', new THREE.Float32BufferAttribute(col,3));
@@ -3242,12 +3443,15 @@ function onMissileHitRemote(){
   if(rm) spawnExplosion(rm.x, rm.y, rm.z, 55, 2.8);
   try{ playExplosionSound(); }catch(e){}
   /* أحياناً تحطيم كامل، أحياناً جناحين فقط */
-  if(Math.random() < 0.55){
+  const _rr = Math.random(), _kind = _rr < 1/3 ? 'k' : _rr < 2/3 ? 'b' : (Math.random() < 0.5 ? 'l' : 'r');
+  const _kill = _kind === 'k';
+  if(rm && window.mpShowMissileDmg) window.mpShowMissileDmg(rm.x, rm.y, rm.z, _kill);
+  if(_kill){
     if(window.mpSendMissileKill) window.mpSendMissileKill();
     if(window.mpForceRemoteWings) window.mpForceRemoteWings();
   } else {
-    if(window.mpForceRemoteWings) window.mpForceRemoteWings();
-    if(window.mpSendMissileHit) window.mpSendMissileHit();
+    if(window.mpForceRemoteWings) window.mpForceRemoteWings(_kind);
+    if(window.mpSendMissileHit) window.mpSendMissileHit(_kind);
   }
   if(window.mpOnMyHit) window.mpOnMyHit();
 }
@@ -3259,9 +3463,25 @@ function forceMissileDestroyPlane(){
   if(window.mpOnDamaged) window.mpOnDamaged(0);
   crash('shot');
 }
-function forceBreakBothWings(){
-  /* 45% تحطيم كامل للطائرة، 55% جناحين فقط */
-  if(Math.random() < 0.45){ forceMissileDestroyPlane(); return; }
+let _mslOutAt = -1e9;
+function forceBreakBothWings(kind){
+  /* نتيجة واحدة لكل صاروخ: تدمير كامل / الجناحين / جناح واحد (k / b / l / r) */
+  if(!plane.alive || state !== 'playing') return;
+  const _now = performance.now();
+  if(_now - _mslOutAt < 2500) return;
+  _mslOutAt = _now;
+  if(!kind){ const r = Math.random(); kind = r < 1/3 ? 'k' : r < 2/3 ? 'b' : (Math.random() < 0.5 ? 'l' : 'r'); }
+  if(kind === 'k'){ forceMissileDestroyPlane(); return; }
+  if(kind === 'l' || kind === 'r'){
+    let side = kind === 'l' ? 'left' : 'right';
+    if(side === 'left' && !wingLeftIntact && wingRightIntact) side = 'right';
+    else if(side === 'right' && !wingRightIntact && wingLeftIntact) side = 'left';
+    breakWing(side);
+    playerHP = Math.max(1, playerHP - 60);
+    if(window.mpOnDamaged) window.mpOnDamaged(playerHP);
+    try{ spawnExplosion(plane.pos.x, plane.pos.y, plane.pos.z, 30, 1.8); playExplosionSound(); }catch(e){}
+    return;
+  }
   if(wingLeftIntact) breakWing('left');
   if(wingRightIntact) breakWing('right');
   damagePlayer(90);
@@ -3360,35 +3580,34 @@ function updateMissiles(dt){
       let toPlane = null;
 
       if(m.own && rm && rm.alive){
-        toPlane = new THREE.Vector3(rm.x - m.px, rm.y - m.py, rm.z - m.pz);
+        toPlane = _mTP.set(rm.x - m.px, rm.y - m.py, rm.z - m.pz);
       } else if(!m.own && plane.alive){
-        toPlane = new THREE.Vector3(plane.pos.x - m.px, plane.pos.y - m.py, plane.pos.z - m.pz);
+        toPlane = _mTP.set(plane.pos.x - m.px, plane.pos.y - m.py, plane.pos.z - m.pz);
         incomingThreat = true;
       }
 
       if(flare && toPlane){
         /* اتجاه الاقتراب بالنسبة للطائرة */
-        const invQ = (m.own && rm) ? new THREE.Quaternion(rm.qx||0, rm.qy||0, rm.qz||0, rm.qw==null?1:rm.qw).invert()
-          : plane.quat.clone().invert();
-        const localDir = toPlane.clone().normalize().applyQuaternion(invQ);
+        const invQ = ((m.own && rm) ? _mIQ.set(rm.qx||0, rm.qy||0, rm.qz||0, rm.qw==null?1:rm.qw) : _mIQ.copy(plane.quat)).invert();
+        const localDir = _mLD.copy(toPlane).normalize().applyQuaternion(invQ);
         /* أمام/فوق: احتمال عالي يصيب الطائرة رغم الشعلات */
         const fromFrontOrTop = localDir.z < -0.25 || localDir.y > 0.35;
         if(fromFrontOrTop && Math.random() < 0.55){
-          targetPos = m.own ? new THREE.Vector3(rm.x, rm.y, rm.z) : plane.pos.clone();
+          targetPos = m.own ? _mTG.set(rm.x, rm.y, rm.z) : _mTG.copy(plane.pos);
           trackingPlane = true;
         } else {
-          targetPos = new THREE.Vector3(flare.px, flare.py, flare.pz);
+          targetPos = _mTG.set(flare.px, flare.py, flare.pz);
         }
       } else if(flare){
-        targetPos = new THREE.Vector3(flare.px, flare.py, flare.pz);
+        targetPos = _mTG.set(flare.px, flare.py, flare.pz);
       } else if(toPlane){
-        targetPos = m.own ? new THREE.Vector3(rm.x, rm.y, rm.z) : plane.pos.clone();
+        targetPos = m.own ? _mTG.set(rm.x, rm.y, rm.z) : _mTG.copy(plane.pos);
         trackingPlane = true;
       }
 
       if(targetPos){
         _mslFwd.set(m.vx, m.vy, m.vz).normalize();
-        _mslTmp.copy(targetPos).sub(new THREE.Vector3(m.px, m.py, m.pz)).normalize();
+        _mslTmp.copy(targetPos); _mslTmp.x -= m.px; _mslTmp.y -= m.py; _mslTmp.z -= m.pz; _mslTmp.normalize();
         const ang = _mslFwd.angleTo(_mslTmp);
         /* فقدان التتبع عند مناورة حادة للهدف */
         if(trackingPlane && ang > 1.15 && Math.random() < 0.04){
@@ -3463,14 +3682,21 @@ function updateMissiles(dt){
       }
     }
 
-    m.trailT -= dt;
-    if(m.trailT <= 0){
-      m.trailT = 0.09;
-      try{ spawnDamageParticleAt(m.px - _mslDir.x*2.5, m.py - _mslDir.y*2.5, m.pz - _mslDir.z*2.5, false, 0.8, 0.5); }catch(e){}
-    }
-
-
     _mslDir.set(m.vx, m.vy, m.vz).normalize();
+    /* نوزّع نقاط الدخان على مسار حركة الصاروخ حسب المسافة، لا حسب مؤقت متقطع */
+    {
+      const dx = m.px-_ppx, dy = m.py-_ppy, dz = m.pz-_ppz;
+      const travelled = Math.hypot(dx,dy,dz);
+      const spacing = 2.0;
+      const count = Math.min(24, Math.max(1, Math.ceil(travelled/spacing)));
+      for(let si=0;si<count;si++){
+        const f = (si+0.5)/count;
+        const tx = _ppx + dx*f - _mslDir.x*(2.0 + Math.random()*1.2);
+        const ty = _ppy + dy*f - _mslDir.y*(2.0 + Math.random()*1.2);
+        const tz = _ppz + dz*f - _mslDir.z*(2.0 + Math.random()*1.2);
+        try{ spawnWeaponSmokeAt(tx,ty,tz,'missile',_mslDir.x,_mslDir.y,_mslDir.z); }catch(e){}
+      }
+    }
     _mslQuat.setFromUnitVectors(AXIS_FWD, _mslDir);
     _dummy.position.set(m.px, m.py, m.pz);
     _dummy.quaternion.copy(_mslQuat);
@@ -3478,7 +3704,7 @@ function updateMissiles(dt){
     _dummy.updateMatrix();
     missileMesh.setMatrixAt(i, _dummy.matrix);
     { // الشعلة خلف الصاروخ (ذيل الصاروخ يعاكس اتجاه الحركة)
-      const fl = 4.2 + Math.random()*2.2, fw = 0.9 + Math.random()*0.35;
+      const fl = 6.2 + Math.random()*3.2, fw = 1.1 + Math.random()*0.4;
       _dummy.position.set(m.px - _mslDir.x*1.75, m.py - _mslDir.y*1.75, m.pz - _mslDir.z*1.75);
       _dummy.scale.set(fw, fw, fl); _dummy.updateMatrix(); missileFlameMesh.setMatrixAt(i, _dummy.matrix);
       missileFlameMesh.instanceMatrix.needsUpdate = true;
@@ -3526,7 +3752,7 @@ function playMissileWarn(){
     o.start(t0); o.stop(t0 + 0.25);
   }catch(e){}
 }
-let rocketNoiseBuf = null;
+let rocketNoiseBuf = null, rocketHissBuf = null;
 function playMissileLaunchSound(){
   if(!audioReady || !audioCtx) return;
   try{
@@ -3547,9 +3773,7 @@ function playMissileLaunchSound(){
     rg.gain.setValueAtTime(1.2, t0 + 0.7); rg.gain.exponentialRampToValueAtTime(0.0001, t0 + 2.5);
     rs.connect(bp); bp.connect(lp); lp.connect(rg); rg.connect(out); rs.start(t0); rs.stop(t0 + 2.6);
     // 3) هسهسة الغاز العالية (ضجيج أبيض)
-    const n = audioCtx.sampleRate * 1.6, nb = audioCtx.createBuffer(1, n, audioCtx.sampleRate), nd = nb.getChannelData(0);
-    for(let i=0;i<n;i++) nd[i] = Math.random()*2 - 1;
-    const ns = audioCtx.createBufferSource(); ns.buffer = nb;
+    const ns = audioCtx.createBufferSource(); ns.buffer = rocketHissBuf || (rocketHissBuf = makeNoiseBuffer(1.6));
     const hp = audioCtx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 2600;
     const ng = audioCtx.createGain();
     ng.gain.setValueAtTime(0.0001, t0); ng.gain.linearRampToValueAtTime(0.16, t0 + 0.08); ng.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.5);
@@ -3826,7 +4050,7 @@ function consumeFuel(dt){
   const maxSp = (typeof MAX_SPEED === 'number' && MAX_SPEED > 0) ? MAX_SPEED : (1600/3.6);
   const speedFrac = clamp(plane.speed / maxSp, 0, 1.2);
   // استهلاك أبطأ (~8-12 دقيقة حسب السرعة)
-  const rate = 0.0016 * fuelRateMode * (0.45 + speedFrac * 1.1);
+  const rate = 0.0025 * fuelRateMode * (0.45 + speedFrac * 1.1);
   fuel = Math.max(0, fuel - rate * dt);
   updateFuelHUD();
   if(fuel <= 0){
@@ -4259,7 +4483,10 @@ const MAX_SPEED_KMH = 1600;
 const MAX_SPEED = MAX_SPEED_KMH/3.6;
 const BASE_SPEED = 500/3.6;
 const STALL_SPEED = 60/3.6;
+const LIFT_SPEED = 300/3.6; /* تحت 300 كم/س تبدأ الجاذبية بسحب الطائرة */
+const _stV = new THREE.Vector3(), _stQ = new THREE.Quaternion(), _stQ2 = new THREE.Quaternion();
 const GRAVITY = 9.8;
+const FALL_GRAVITY = 12, FALL_MAX = 140; /* سقوط كسر الجناحين = سقوط السرعة 0 (تسارع م/ث² وأقصى سرعة سقوط م/ث) */
 let isLanded = false; // kept false always — landing removed
 
 function pitchAuthority(speed){
@@ -4335,6 +4562,7 @@ function getForward(out){ out.copy(AXIS_FWD).applyQuaternion(plane.quat); return
 const input = { pitch:0, yaw:0 };
 const stick = { pitch:0, yaw:0 };
 const keys = Object.create(null);
+let directCtrl = false; try{ directCtrl = localStorage.getItem('ctrlModeV1') === '1'; }catch(e){}
 function gatherInput(){
   let p = 0, y = 0;
   if(keys['ArrowUp'] || keys['KeyW']) p += 1;
@@ -4344,6 +4572,17 @@ function gatherInput(){
   input.pitch = clamp(p + stick.pitch, -1, 1);
   input.yaw = clamp(y + stick.yaw, -1, 1);
 }
+(function(){
+  const b = document.getElementById('btnCtrlMode'), t = document.getElementById('ctrlModeTxt');
+  if(!b) return;
+  const refresh = () => { b.classList.toggle('on', directCtrl); t.textContent = directCtrl ? 'مباشر' : 'عادي'; };
+  refresh();
+  b.addEventListener('pointerdown', function(e){
+    e.preventDefault(); e.stopPropagation();
+    directCtrl = !directCtrl; refresh();
+    try{ localStorage.setItem('ctrlModeV1', directCtrl ? '1' : '0'); }catch(err){}
+  });
+})();
 const _q1 = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
 const _eulerTmp = new THREE.Euler();
@@ -4381,8 +4620,8 @@ function updatePhysics(dt){
       p.fallSpinAxis.set(ax, ay, az).normalize();
       p.fallSpinSpeed = 0.6 + Math.random() * 1.2;
     }
-    p.velocityY -= 12 * dt;
-    p.velocityY = Math.max(p.velocityY, -140);
+    p.velocityY -= FALL_GRAVITY * dt;
+    p.velocityY = Math.max(p.velocityY, -FALL_MAX);
     const spinQ = new THREE.Quaternion().setFromAxisAngle(p.fallSpinAxis, p.fallSpinSpeed * dt);
     p.quat.multiply(spinQ); p.quat.normalize();
     p.speed *= Math.pow(0.75, dt);
@@ -4442,7 +4681,8 @@ function updatePhysics(dt){
   getForward(_fwd);
   const bankTurn = _up.x*_fwd.z - _up.z*_fwd.x;
   const speedFactor = clamp(60/Math.max(30, controlSpeed), 0.55, 1.6);
-  const turnRate = bankTurn * 1.15 * speedFactor;
+  p.pullK = (p.pullK || 0) + ((directCtrl ? 1 : clamp(input.pitch, 0, 1)) - (p.pullK || 0)) * Math.min(1, dt*8);
+  const turnRate = bankTurn * 1.15 * speedFactor * p.pullK;
   _q1.setFromAxisAngle(AXIS_Y, turnRate*dt); p.quat.premultiply(_q1); p.quat.normalize();
   if(yawBias !== 0){
     _q1.setFromAxisAngle(AXIS_Y, yawBias * dt * 0.6);
@@ -4450,19 +4690,31 @@ function updatePhysics(dt){
   }
 
   const speedBlend = Math.min(1, dt * 0.5);
-  p.speed += (p.targetSpeed - p.speed) * speedBlend;
-  p.speed -= GRAVITY * _fwd.y * dt * 2.5;
+  const _spCap = (wingLeftIntact !== wingRightIntact) ? 900/3.6 : MAX_SPEED; /* جناح واحد: حد أقصى 900 كم/س */
+  if(_spCap < MAX_SPEED && p.targetSpeed > _spCap) capSpeedForWings();
+  const _stalled = p.speed < LIFT_SPEED; /* تحت 300 كم/س: فقدان الرفع */
+  if(p.targetSpeed >= p.speed) p.speed += (p.targetSpeed - p.speed) * speedBlend;
+  else p.speed = Math.max(p.targetSpeed, p.speed - ((_stalled ? 6 : 12) + 0.00008*p.speed*p.speed) * dt); /* سحب هوائي: السرعة تنزل فعلاً نحو المطلوب */
+  if(!_stalled) p.speed -= GRAVITY * _fwd.y * dt * 2.5;
+  if(p.speed > _spCap) p.speed = Math.max(_spCap, p.speed - 60*dt); /* تباطؤ تدريجي */
   p.speed = clamp(p.speed, 0, MAX_SPEED);
 
-  const liftRatio = clamp(p.speed / STALL_SPEED, 0, 1);
-  const gravityEffect = GRAVITY * (1 - liftRatio) * 2.5;
-  p.velocityY -= gravityEffect * dt;
-  if(liftRatio > 0.9){ p.velocityY *= Math.pow(0.2, dt); }
-  p.velocityY = clamp(p.velocityY, -25, 20);
+  const liftRatio = clamp(p.speed / LIFT_SPEED, 0, 1);
+  p.velocityY -= FALL_GRAVITY * (1 - liftRatio) * dt; /* عند السرعة 0 نفس جاذبية سقوط كسر الجناحين، وتقل تدريجياً كلما زادت السرعة نحو 300 كم/س */
+  if(liftRatio >= 1){ p.velocityY *= Math.pow(0.2, dt); }
+  p.velocityY = clamp(p.velocityY, -FALL_MAX, 20);
+  if(liftRatio < 1){ /* فقدان الرفع: الأنف ينزل مع اتجاه السقوط */
+    _stV.set(_fwd.x*p.speed, _fwd.y*p.speed + p.velocityY, _fwd.z*p.speed);
+    if(_stV.lengthSq() > 4){
+      _stV.normalize(); _stQ.setFromUnitVectors(_fwd, _stV);
+      _stQ2.identity().slerp(_stQ, Math.min(1, (1 - liftRatio) * dt * 1.2));
+      p.quat.premultiply(_stQ2); p.quat.normalize();
+    }
+  }
 
   if(!wingLeftIntact || !wingRightIntact){
     p.velocityY -= 0.7 * dt;
-    p.velocityY = clamp(p.velocityY, -7, 20);
+    p.velocityY = clamp(p.velocityY, liftRatio < 1 ? -220 : -7, 20);
   }
 
   _vel.copy(_fwd).multiplyScalar(p.speed);
@@ -4481,7 +4733,7 @@ function updatePhysics(dt){
   const newMinFlightY = Math.max(newGroundH, WATER_LEVEL) + 2.2;
 
   if(p.pos.y < newMinFlightY){
-    const descent = Math.max(0, -_fwd.y*p.speed);
+    const descent = Math.max(0, -_fwd.y*p.speed, -p.velocityY); /* السقوط العمودي يُحسب في الاصطدام */
     const steepHit = terrainSlopeAt(p.pos.x, p.pos.z) > 0.85 && p.speed > 40;
     if(descent > 18 || steepHit || p.speed > 80){ crash("ground"); return; }
     p.speed *= 0.80;
@@ -4626,9 +4878,10 @@ function initAudio(){
     jetGain = audioCtx.createGain(); jetGain.gain.value = 0;
     jetSource.connect(jetFilter); jetFilter.connect(jetGain); jetGain.connect(masterGain);
     jetSource.start();
-    gunshotBuffer = makeGunshotBuffer();
+    try{ buildA10All(); }catch(e){ console.warn(e); gunshotBuffer = makeGunshotBuffer(); }
     pickupBuffer = makePickupBuffer();
     audioReady = true;
+    setTimeout(function(){ try{ if(!rocketNoiseBuf) rocketNoiseBuf = makePinkNoiseBuffer(3); if(!rocketHissBuf) rocketHissBuf = makeNoiseBuffer(1.6); }catch(e){} }, 400);
   }catch(e){ console.warn('Audio init failed:', e); }
 }
 let soundTimer = 0, smoothedThrottle = 0;
@@ -4669,38 +4922,75 @@ function updateEngineSound(){
     if(jetGain)   jetGain.gain.setTargetAtTime(0, t, 0.15);
   }
 }
-let gunLoopSrc = null, gunLoopGain = null, gunLoopBuf = null, gunLoopOn = false, gunKeepT = 0, gunWatch = null;
-function buildGunLoop(){
-  // ثانية واحدة = FIRE_RATE طلقة بالضبط، وتتكرر بلا فجوات (الذيل يلتف على بداية المقطع)
-  const sr = audioCtx.sampleRate, N = Math.round(sr), buf = audioCtx.createBuffer(1, N, sr), out = buf.getChannelData(0);
-  const shot = gunshotBuffer.getChannelData(0), step = N / FIRE_RATE;
-  for(let k=0;k<FIRE_RATE;k++){
-    const off = Math.round(k*step), g = 0.86 + Math.random()*0.14;
-    for(let i=0;i<shot.length;i++){ out[(off+i) % N] += shot[i]*g; }
+let gunLoopSrc = null, gunUpSrc = null, gunLoopGain = null, gunLoopBuf = null, gunUpBuf = null, gunDnBuf = null, gunLoopOn = false, gunKeepT = 0, gunWatch = null, gunStartT = 0;
+const A10_VOL = 5.1, A10_LP = 3100; /* نغمة أقل اصطناعاً: تفاصيل أوضح مع جسم منخفض */
+const A10_RMS = 0.2727; /* نفس شدّة الرشاش القديم بالضبط (في المنظور الداخلي والخارجي) */
+function a10Shot(){ /* طلقة رشاش دوّار بطبقات فرقعة/جسم/ضغط منخفض */
+  const sr = audioCtx.sampleRate, n = Math.floor(sr*0.065), d = new Float32Array(n);
+  let lp = 0, lp2 = 0, hpPrev = 0;
+  const phase = Math.random()*6.2832, bodyHz = 115 + Math.random()*55, metalHz = 230 + Math.random()*95;
+  let bodyPh = phase, metalPh = phase*0.73;
+  for(let i=0;i<n;i++){
+    const t=i/sr, w=Math.random()*2-1, hp=w-hpPrev; hpPrev=w;
+    lp += (w-lp)*0.19; lp2 += (lp-lp2)*0.32;
+    bodyPh += 6.2832*(bodyHz-28*(t/0.065))/sr; metalPh += 6.2832*metalHz/sr;
+    const crack = hp*Math.exp(-t*1250)*0.34;
+    const body = lp2*Math.exp(-t*78)*1.45;
+    const pressure = Math.sin(bodyPh)*Math.exp(-t*38)*1.35;
+    const metallic = Math.sin(metalPh)*Math.exp(-t*115)*0.20;
+    d[i]=(crack+body+pressure+metallic)*(1-Math.exp(-t*9000));
   }
-  for(let i=0;i<N;i++) out[i] = Math.tanh(out[i]*0.9);
-  return buf;
+  return d;
 }
+function buildA10All(){
+  const sr=audioCtx.sampleRate, seconds=4, N=Math.round(sr*seconds), tpl=[];
+  for(let j=0;j<18;j++) tpl.push(a10Shot());
+  const pick=()=>tpl[(Math.random()*tpl.length)|0];
+  /* 65 طلقة/ثانية، أربع ثوانٍ متغيرة لتجنب تكرار نمط مسموع كل ثانية */
+  const loop=new Float32Array(N), total=65*seconds;
+  for(let k=0;k<total;k++){
+    const at=Math.round(k*N/total+(Math.random()-0.5)*sr*0.00022), g=(k%7===0?1.08:0.88+Math.random()*0.20), shot=pick();
+    for(let i=0;i<shot.length;i++) loop[(at+i+N)%N]+=shot[i]*g;
+  }
+  /* تمهيد دوران السبطانات مع أزيز ميكانيكي منخفض وغير طاغٍ */
+  const ramp=(dur,up)=>{
+    const n=Math.floor(sr*dur),o=new Float32Array(n); let phase=0,next=0,whine=0;
+    for(let i=0;i<n;i++){
+      const t=i/sr,u=up?1-Math.exp(-t/0.16):Math.exp(-t/0.11),amp=up?0.38+0.62*Math.min(1,t/0.3):Math.exp(-t*4.5);
+      if(phase>=next){next=Math.floor(phase)+1;const shot=pick(),gg=amp*(0.88+Math.random()*0.24);for(let q=0;q<shot.length&&i+q<n;q++)o[i+q]+=shot[q]*gg;}
+      phase+=65*u/sr; whine+=6.2832*(125+390*u)/sr;
+      o[i]+=(Math.sin(whine)+0.28*Math.sin(whine*2))*0.035*u*(up?Math.min(1,t/0.12):1);
+    }
+    return o;
+  };
+  const upA=ramp(0.5,true),dnA=ramp(0.42,false),burst=new Float32Array(Math.floor(sr*0.28));
+  for(let k=0;k<18;k++){const at=Math.round(k*sr/65),shot=pick(),g=1-k/42,n=Math.min(shot.length,burst.length-at);for(let i=0;i<n;i++)burst[at+i]+=shot[i]*g;}
+  const fl=Math.floor(sr*0.025);for(let i=0;i<fl;i++)burst[burst.length-1-i]*=i/fl;
+  let k=1;for(let it=0;it<3;it++){let sq=0;for(let i=0;i<N;i++){const y=Math.tanh(loop[i]*k);sq+=y*y;}k*=A10_RMS/Math.sqrt(sq/N);}
+  const fin=(d,g)=>{for(let i=0;i<d.length;i++)d[i]=Math.tanh(d[i]*k*g);const b=audioCtx.createBuffer(1,d.length,sr);b.getChannelData(0).set(d);return b;};
+  gunLoopBuf=fin(loop,1);gunUpBuf=fin(upA,1);gunDnBuf=fin(dnA,1);gunshotBuffer=fin(burst,0.65*A10_VOL);
+}
+function gunViewVolume(){ return viewMode === 'first' ? 0.50 : 0.85; } /* الداخلي نصف المستوى السابق، والخارجي أخفض 15% */
+function gunChain(){ const sh = audioCtx.createBiquadFilter(); sh.type = 'lowshelf'; sh.frequency.value = 180; sh.gain.value = 5; const f = audioCtx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = A10_LP; f.Q.value = 0.5; const g = audioCtx.createGain(); g.gain.value = 0.30*A10_VOL*gunViewVolume(); sh.connect(f); f.connect(g); g.connect(masterGain); return { f:sh, g }; }
 function gunLoopStart(){
-  if(!audioReady || !gunshotBuffer || gunLoopOn) return;
-  if(!gunLoopBuf) gunLoopBuf = buildGunLoop();
-  const t = audioCtx.currentTime;
-  gunLoopSrc = audioCtx.createBufferSource(); gunLoopSrc.buffer = gunLoopBuf; gunLoopSrc.loop = true;
-  const filter = audioCtx.createBiquadFilter(); filter.type = 'lowpass'; filter.frequency.value = 7500; filter.Q.value = 0.5;
-  gunLoopGain = audioCtx.createGain();
-  gunLoopGain.gain.setValueAtTime(0.0001, t); gunLoopGain.gain.linearRampToValueAtTime(0.30, t + 0.006);
-  gunLoopSrc.connect(filter); filter.connect(gunLoopGain); gunLoopGain.connect(masterGain);
-  gunLoopSrc.start(t); gunLoopOn = true;
-  if(!gunWatch) gunWatch = setInterval(()=>{ if(gunLoopOn && performance.now() - gunKeepT > 700) gunLoopStop(); }, 150);
+  if(!audioReady || !gunLoopBuf || gunLoopOn) return;
+  const t = audioCtx.currentTime, up = gunUpBuf.duration, c = gunChain();
+  gunLoopGain = c.g; gunStartT = t;
+  gunUpSrc = audioCtx.createBufferSource(); gunUpSrc.buffer = gunUpBuf; gunUpSrc.connect(c.f); gunUpSrc.start(t);
+  gunLoopSrc = audioCtx.createBufferSource(); gunLoopSrc.buffer = gunLoopBuf; gunLoopSrc.loop = true; gunLoopSrc.connect(c.f); gunLoopSrc.start(t + up);
+  gunLoopOn = true;
+  if(!gunWatch) gunWatch = setInterval(()=>{ if(gunLoopOn && performance.now() - gunKeepT > 1400) gunLoopStop(); }, 150);
 }
 function gunLoopStop(){
   if(!gunLoopOn) return;
   gunLoopOn = false;
   try{
-    const t = audioCtx.currentTime, g = gunLoopGain, src = gunLoopSrc;
-    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), t);
-    g.gain.linearRampToValueAtTime(0.0001, t + 0.07);
-    src.stop(t + 0.09);
+    const t = audioCtx.currentTime, g = gunLoopGain;
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0.0001, t + 0.015);
+    try{ gunUpSrc.stop(t + 0.02); }catch(e){}
+    gunLoopSrc.stop(t + 0.02);
+    const c = gunChain(); c.g.gain.value = 0.30*A10_VOL*gunViewVolume()*Math.min(1, (t - gunStartT)/gunUpBuf.duration); /* تباطؤ المواسير بعد التوقف */
+    const sd = audioCtx.createBufferSource(); sd.buffer = gunDnBuf; sd.connect(c.f); sd.start(t);
   }catch(e){}
 }
 function playGunshot(){ gunKeepT = performance.now(); gunLoopStart(); }
@@ -4859,6 +5149,7 @@ function crash(reason){
   if(!plane.alive) return;
   plane.alive = false;
   state = 'dead';
+  if(window.__f35FinishMatch) window.__f35FinishMatch(reason || 'انتهت الجولة');
   cameraShake = 2.5;
   firingHeld = false;
   spawnExplosion(plane.pos.x, plane.pos.y, plane.pos.z, 50, 2.5);
@@ -4997,11 +5288,17 @@ function setSpeedFromY(clientY){
   let frac = (rect.bottom - clientY) / (rect.bottom - rect.top);
   frac = clamp(frac, 0, 1);
   let kmh = frac * MAX_SPEED_KMH;
+  if(wingLeftIntact !== wingRightIntact) kmh = Math.min(kmh, 900);
   plane.targetSpeed = kmh/3.6;
   const f = kmh / MAX_SPEED_KMH;
   speedFillEl.style.height = (f*100) + '%';
   speedKnobEl.style.bottom = (f*100) + '%';
   speedValueEl.textContent = Math.round(kmh);
+}
+function capSpeedForWings(){
+  plane.targetSpeed = 900/3.6;
+  const f = 900/MAX_SPEED_KMH;
+  speedFillEl.style.height = (f*100) + '%'; speedKnobEl.style.bottom = (f*100) + '%'; speedValueEl.textContent = '900';
 }
 speedSliderEl.addEventListener('pointerdown', (e)=>{
   if(speedPointerId !== null) return;
@@ -5173,7 +5470,7 @@ function isUIButton(el){
   return el === btnViewEl || el === speedSliderEl || el === zoomSliderEl || el === btnFireEl || el === btnNightVisionEl || el === btnMissileBtn || el === btnFlareEl || el === btnChat || el.id === 'btnAutoAim' || el.id === 'btnSurrender' ||
     (el.closest && (el.closest('#btnView') || el.closest('#speedSlider') || el.closest('#zoomSlider') || el.closest('#btnFire') ||
                     el.closest('#btnMissile') || el.closest('#btnFlare') || el.closest('#btnAutoAim') || el.closest('#btnSurrender') || el.closest('#btnChat') || el.closest('#chatPanel') ||
-                    el.closest('#btnNightVision') ||
+                    el.closest('#btnNightVision') || el.closest('#btnCtrlMode') ||
                     el.closest('#settingsPanel') || el.closest('#btnSettings')));
 }
 
@@ -5308,6 +5605,7 @@ closeSettingsEl.addEventListener('click', ()=>{ settingsPanelEl.classList.add('h
   if(!exitBtn) return;
   const goHome = function(e){
     if(e){ e.preventDefault(); e.stopPropagation(); }
+    if(window.__f35FinishMatch) window.__f35FinishMatch('مغادرة اللاعب');
     try{ settingsPanelEl.classList.add('hidden'); }catch(err){}
     try{
       if(typeof mp !== 'undefined' && mp && mp.conn && mp.conn.open){
@@ -5340,7 +5638,7 @@ camReturnSelectEl.addEventListener('change', ()=>{
 const cloudUniforms = {
   uTex:{ value:null }, uCenter:{ value:new THREE.Vector3() }, uSpan:{ value:18000 },
   uLight:{ value:new THREE.Color(1.0,1.0,1.0) }, uShadow:{ value:new THREE.Color(0.58,0.64,0.74) },
-  uBright:{ value:1.0 }, uHaze: skyUniforms.bottomColor
+  uBright:{ value:1.0 }, uHaze: skyUniforms.bottomColor, uSunV:{ value:new THREE.Vector3(0,1,0) }, uSunCol: skyUniforms.uSunCol
 };
 const cloudMesh = (function(){
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -5377,16 +5675,22 @@ const cloudMesh = (function(){
       void main(){
         vec3 p = aOff; p.xz = uCenter.xz + mod(aOff.xz - uCenter.xz + uSpan*.5, uSpan) - uSpan*.5;
         vec4 mv = viewMatrix * vec4(p,1.); vDist = length(p - cameraPosition);
+        float mvz0 = mv.z; float inside = 1. - smoothstep(aSize*.30, aSize*.60, vDist);
+        mv.z = mix(mv.z, min(mv.z, -aSize*.5), inside);
         mv.xy += position.xy * aSize;
         vUv = vec2(aFlip > 0. ? uv.x : 1.-uv.x, uv.y); vShade = aShade;
-        vFade = smoothstep(aSize*.25, aSize*.8, vDist) * (1. - smoothstep(uSpan*.34, uSpan*.48, vDist));
+        float behind = smoothstep(-aSize*.05, aSize*.10, mvz0);
+        vFade = (1. - smoothstep(uSpan*.34, uSpan*.48, vDist)) * mix(1., inside, behind) * (1. - .5*inside);
         gl_Position = projectionMatrix * mv; }`,
-    fragmentShader:`uniform sampler2D uTex; uniform vec3 uLight; uniform vec3 uShadow; uniform vec3 uHaze; uniform float uBright;
+    fragmentShader:`uniform sampler2D uTex; uniform vec3 uLight; uniform vec3 uShadow; uniform vec3 uHaze; uniform float uBright; uniform vec3 uSunV; uniform vec3 uSunCol;
       varying vec2 vUv; varying float vShade; varying float vDist; varying float vFade;
       void main(){
         float a = texture2D(uTex, vUv).a * vFade; if(a < .01) discard;
         float h = clamp(vUv.y*.85 + vShade*.25, 0., 1.);
-        vec3 col = mix(uShadow, uLight, h) * uBright;
+        vec3 nn = normalize(vec3((vUv.x-.5)*2., (vUv.y-.5)*2., .55));
+        float lit = clamp(dot(nn, uSunV)*.5 + .5, 0., 1.);
+        vec3 col = mix(uShadow, uLight, clamp(h*.55 + lit*.5, 0., 1.)) * uBright;
+        col += uSunCol * pow(lit, 5.) * .22 * uBright;
         col = mix(col, uHaze, smoothstep(2500., 15000., vDist)*.55);
         gl_FragColor = vec4(col, min(1., a*1.15)); }` });
   const mesh = new THREE.Mesh(g, m); mesh.frustumCulled = false; mesh.visible = true; mesh.renderOrder = 2;
@@ -5401,12 +5705,13 @@ function updateClouds(){
   }
   if(!cloudMesh.visible) return;
   cloudUniforms.uCenter.value.copy(camera.position);
+  cloudUniforms.uSunV.value.copy(skyUniforms.uSunDir.value).transformDirection(camera.matrixWorldInverse);
   cloudUniforms.uBright.value = (currentWeather === 'night') ? 0.28 : 1.0;
 }
 function applyQuality(level){
   cloudMesh.visible = (level === 'high' || level === 'medium');
   skyUniforms.uHigh.value = (level === 'high') ? 1 : 0;
-  qualityHigh = (level === 'high'); applyLightQuality();
+  qualityHigh = (level === 'high'); applyLightQuality(); { const _v = document.getElementById('atmoVig'); if(_v) _v.style.display = qualityHigh ? 'block' : 'none'; }
   if(level === 'half'){ renderer.setPixelRatio(0.5); buildBudget = 8; }
   else if(level === 'low'){ renderer.setPixelRatio(1.0); buildBudget = 10; }
   else if(level === 'medium'){ renderer.setPixelRatio(Math.min(devicePixelRatio||1, 1.25)); buildBudget = 14; }
@@ -5561,6 +5866,7 @@ document.getElementById('retryBtn').addEventListener('click', ()=>{
   overScreen.classList.remove('fadeIn');
   resetGame();
   state = 'playing';
+  beginMatch();
   updateNightVisionButton();
   if(typeof updateZoomSliderVisibility === 'function') updateZoomSliderVisibility();
 });
@@ -5576,6 +5882,7 @@ addEventListener('orientationchange', ()=>setTimeout(onResize,250));
 
 let paused = false;
 document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden){ try{ if(typeof runSave === 'function') runSave(); }catch(e){} }
   paused = document.hidden;
   if(!paused){
     lastTime = performance.now(); lastRenderTime = 0;
@@ -5585,7 +5892,7 @@ document.addEventListener('visibilitychange', ()=>{
       if(mp.conn && !mp.conn.open) onClose(mp.conn);
     }catch(e){}
   }
-  if(audioCtx){ if(paused) audioCtx.suspend(); else audioCtx.resume(); }
+  if(audioCtx){ if(paused){ try{ audioCtx.suspend(); }catch(e){} } else { try{ audioCtx.resume().catch(()=>{}); }catch(e){} } }
 });
 
 let lastTime = performance.now();
@@ -5621,13 +5928,11 @@ function animate(now){
     if(state === 'playing'){
       gatherInput();
       /* اللعب الجماعي: الطائرة تلحق بالزمن الحقيقي بخطوات صغيرة، فلا تتباطأ على الجهاز الضعيف وتظهر طائرة الصديق تقفز أمام/خلف */
-      if(window.mpLive && window.mpLive()){
-        let rem = Math.min(dtReal, 0.25);
-        do { const sdt = Math.min(rem, 0.034); updatePhysics(sdt); rem -= sdt; } while(rem > 1e-4 && plane.alive && state === 'playing');
-      } else updatePhysics(dt);
+      { let rem = Math.min(dtReal, 0.25); /* زمن حقيقي دائماً: السرعة المعروضة = الحركة الفعلية */
+        do { const sdt = Math.min(rem, 0.034); updatePhysics(sdt); rem -= sdt; } while(rem > 1e-4 && plane.alive && state === 'playing'); }
     }
     if(state === 'playing' || state === 'dead') updateCamera(dt);
-    updateGun(dt);
+    updateGun(Math.min(dtReal, 0.25));
     if(state === 'playing' && plane.alive){
       consumeFuel(dt);
       updatePickups(dt);
@@ -5643,11 +5948,10 @@ function animate(now){
   processBuildQueue();
   if(state === 'playing' && plane.speed > 80){ processBuildQueue(); processBuildQueue(); }
   updateExplosions(dt);
-  updateBullets(dt);
-  updateWeaponReload(dt);
-  updateMissiles(dt);
-  updateFlares(dt);
-  updateLockOn(dt);
+  { /* الرصاص والصواريخ والشعلات بالزمن الحقيقي بخطوات صغيرة: اللاق لا يبطّئها ولا يضيّع الإصابات */
+    const rt = Math.min(dtReal, 0.25); let rem = rt;
+    do { const st = Math.min(rem, 0.034); updateBullets(st); updateMissiles(st); updateFlares(st); rem -= st; } while(rem > 1e-4);
+    updateWeaponReload(rt); updateLockOn(rt); }
   updateAutoAim(dt);
   updatePlaneCollision(dt);
   updateActiveBreaks(dt);
@@ -5656,6 +5960,7 @@ function animate(now){
   soundTimer -= dt;
   if(soundTimer <= 0){ soundTimer = 0.08; updateEngineSound(); }
   renderer.render(scene, camera);
+  if(window.updateDmgNums) window.updateDmgNums(dt);
 }
 plane.pos.set(0, terrainHeight(0,0)+250, 0);
 plane.quat.identity();
@@ -5730,6 +6035,47 @@ setTimeout(onResize, 300);
 #aiLevels .lv_insane{ background:linear-gradient(180deg,#ffb0b0,#e8423a 55%,#a01812) !important; color:#fff; }
 #aiMenu #aiBack{ background:linear-gradient(180deg,#e8e8ec,#b0b0b8 55%,#808088) !important; margin-top:4px; }
 #mpHitMark{ position:fixed; left:50%; top:50%; z-index:30; pointer-events:none; opacity:0; transform:translate(-50%,-50%); font-size:30px; color:#ff4d4d; font-weight:900; text-shadow:0 0 8px #000; transition:opacity .15s; }
+/* قائمة رئيسية أكثر ترتيباً وملف شخصي ثابت في زاوية الشاشة */
+#startScreen{ gap:12px; padding:20px 16px 28px; align-items:center; }
+#startScreen > :first-child{ margin-top:clamp(132px,22vh,188px); }
+#startScreen > :last-child{ margin-bottom:16px; }
+#startScreen h1{ letter-spacing:.2px; text-shadow:0 0 22px rgba(90,190,255,.8),0 4px 14px rgba(0,0,0,.65); }
+#startScreen > p:not(.hint){ max-width:360px; padding:9px 14px; border:1px solid rgba(120,180,255,.16); border-radius:14px; background:rgba(8,20,40,.34); }
+#mpProfile{ position:fixed; top:calc(env(safe-area-inset-top,0px) + 9px); right:12px; left:auto; z-index:54;
+  width:min(270px,calc(100vw - 24px)); padding:10px 11px; gap:7px; border-radius:16px;
+  background:linear-gradient(145deg,rgba(19,46,82,.94),rgba(5,14,29,.92)); border-color:rgba(130,200,255,.55);
+  box-shadow:0 12px 34px rgba(0,0,0,.48),inset 0 1px 0 rgba(255,255,255,.12); backdrop-filter:blur(9px); }
+#mpProfile .pfTop{ gap:9px; }
+#pfAvatar{ width:44px; height:44px; font-size:22px; }
+#mpProfile .mpLbl{ font-size:10px; }
+#mpProfile .mpInput{ font-size:14px; padding:6px 9px; }
+#mpCodeRow{ padding:4px 8px; }
+#mpCode{ font-size:16px; }
+#pfStats div{ padding:4px 2px; }
+#pfStats b{ font-size:15px; }
+#pfStats small{ font-size:9px; }
+#startScreen #startBtn{ position:relative; top:-8px; }
+#startScreen #mpHostBtn{ margin:0; width:min(290px,86vw); padding:12px 20px; border:1px solid rgba(190,230,255,.55);
+  border-radius:15px; font-size:clamp(14px,4.2vw,18px); background:linear-gradient(180deg,#c6e9ff 0%,#4aa7f2 55%,#205da9 100%);
+  box-shadow:0 8px 24px rgba(60,150,240,.42),inset 0 1px 0 rgba(255,255,255,.3); }
+#startScreen #mpFriendsBtn{ width:min(290px,86vw); border:1px solid rgba(180,255,205,.45); border-radius:15px; }
+#matchHistoryArea{ width:min(430px,92vw); display:flex; flex-direction:column; gap:10px; margin:6px 0 14px; }
+.matchHistoryCard{ width:100%; text-align:right; padding:11px 12px; border-radius:15px; border:1px solid rgba(130,190,255,.27);
+  background:linear-gradient(145deg,rgba(10,28,52,.88),rgba(5,12,26,.88)); box-shadow:0 8px 24px rgba(0,0,0,.28); }
+.matchHistoryHead{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; color:#eaf6ff; font-size:14px; font-weight:900; }
+.matchHistoryHead button{ margin:0; padding:6px 10px; border:1px solid rgba(255,130,130,.4); border-radius:9px; background:linear-gradient(180deg,#ad4848,#702020); color:#fff; font:700 11px Tahoma,sans-serif; box-shadow:none; }
+.matchRows{ display:flex; flex-direction:column; gap:6px; }
+.matchRow{ display:flex; flex-direction:column; gap:4px; padding:8px 9px; border-radius:10px; background:rgba(255,255,255,.055); border:1px solid rgba(140,190,240,.12); }
+.matchRow b{ color:#ffe08a; font-size:12px; }
+.matchRow span{ color:#c1d8ef; font-size:11px; line-height:1.6; }
+.matchEmpty{ text-align:center; padding:8px 4px; color:#7898b9; font-size:11px; }
+@media(max-height:560px){
+  #startScreen{ padding-top:8px; }
+  #startScreen > :first-child{ margin-top:148px; }
+  #mpProfile{ top:5px; right:8px; width:min(228px,calc(100vw - 16px)); padding:7px 8px; gap:5px; }
+  #pfAvatar{ width:36px; height:36px; font-size:18px; }
+  #mpProfile #pfStats b{ font-size:13px; }
+}
 </style>
 <script>
 (function(){
@@ -5744,8 +6090,12 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function genCode(){ let s=''; for(let i=0;i<6;i++) s+=CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)]; return s; }
 
 /* ═══ الملف الشخصي (محفوظ) ═══ */
-let myName = (LS.get('f35_name')||'').trim().slice(0,14);
-if(!myName){ myName = 'طيار' + (100+Math.floor(Math.random()*900)); LS.set('f35_name', myName); }
+const inviteParamsEarly = new URLSearchParams(location.search);
+const assignedAgentName = (inviteParamsEarly.get('agent') || '').trim().slice(0,14);
+let myName = (assignedAgentName || LS.get('f35_name') || '').trim().slice(0,14);
+if(!myName){ myName = 'طيار' + (100+Math.floor(Math.random()*900)); }
+if(assignedAgentName) LS.set('f35_name', assignedAgentName);
+else if(!LS.get('f35_name')) LS.set('f35_name', myName);
 let myCode = (LS.get('f35_code')||'').toUpperCase();
 if(!/^[A-Z0-9]{6}$/.test(myCode)){ myCode = genCode(); LS.set('f35_code', myCode); }
 
@@ -5781,21 +6131,60 @@ window.mpOnDamaged = function(hp){
   hpEl.firstChild.style.transform = 'scaleX(' + Math.max(0, hp/PLAYER_MAX_HP) + ')';
   if(hp < 100){ flashEl.style.opacity = 1; clearTimeout(hitFlashT); hitFlashT = setTimeout(() => { flashEl.style.opacity = 0; }, 160); }
 };
-window.mpOnMyHit = function(){
+/* ═══ أرقام الضرر العائمة ═══ */
+const dmgLayer = document.createElement('div'); dmgLayer.id = 'dmgNums'; document.body.appendChild(dmgLayer);
+const _dnStyle = document.createElement('style');
+_dnStyle.textContent = '#dmgNums{position:fixed;inset:0;z-index:31;pointer-events:none;overflow:hidden;direction:ltr}' +
+  '.dmgNum{position:absolute;left:0;top:0;font-style:normal;font-weight:900;font-family:Roboto,"Arial Black",Arial,sans-serif;letter-spacing:0;white-space:nowrap;will-change:transform,opacity;text-shadow:-1.5px -1.5px 0 #000,1.5px -1.5px 0 #000,-1.5px 1.5px 0 #000,1.5px 1.5px 0 #000,0 2px 3px rgba(0,0,0,.7)}';
+document.head.appendChild(_dnStyle);
+const dmgList = [];
+const _dnV = new THREE.Vector3();
+function showDmgNum(x, y, z, dmg, isMissile){
+  const el = document.createElement('div'); el.className = 'dmgNum'; el.textContent = String(Math.round(dmg));
+  let size, color;
+  if(isMissile){ size = 40; color = '#ff1f1f'; }
+  else { const _r = window.__dmgRange || { min:10, max:20 }; const t = _r.max > _r.min ? Math.min(1, Math.max(0, (dmg - _r.min) / (_r.max - _r.min))) : 1; size = 18 + t*14; color = 'hsl(' + Math.round(54 - 54*t) + ',100%,52%)'; }
+  el.style.fontSize = size + 'px'; el.style.color = color;
+  dmgLayer.appendChild(el);
+  if(dmgList.length >= 30){ const o = dmgList.shift(); o.el.remove(); }
+  dmgList.push({ el:el, x:x, y:y, z:z, m:isMissile, age:0, life:isMissile ? 1.2 : 0.8, jx:(Math.random()-0.5)*32, jy:(Math.random()-0.5)*14, rise:isMissile ? 60 : 38 });
+}
+window.mpShowMissileDmg = function(x, y, z, kill){ const _a = window.__aiRawHp ? window.__aiRawHp() : null; showDmgNum(x, y, z, kill ? Math.max(1, Math.round(_a != null ? _a : R.hp)) : 45, true); };
+window.updateDmgNums = function(dt){
+  if(!dmgList.length) return;
+  const rm = window.mpRemote, W = innerWidth, H = innerHeight;
+  const _u = window.__dmgUi ? window.__dmgUi() : null;
+  const ox = _u ? _u.x : 0, oy = _u ? _u.y : 0, us = _u ? _u.s : 1, uo = _u ? _u.o : 1;
+  for(let i = dmgList.length - 1; i >= 0; i--){
+    const n = dmgList[i]; n.age += dt;
+    if(n.age >= n.life){ n.el.remove(); dmgList.splice(i, 1); continue; }
+    if(rm && rm.alive && !n.m){ n.x = rm.x; n.y = rm.y; n.z = rm.z; }
+    _dnV.set(n.x, n.y + 1, n.z).project(camera);
+    if(_dnV.z > 1){ n.el.style.opacity = 0; continue; }
+    const k = n.age / n.life;
+    const sx = (_dnV.x*0.5 + 0.5)*W + n.jx + ox + 8*us*k, sy = (-_dnV.y*0.5 + 0.5)*H + n.jy + oy - n.rise*us*(1 - (1-k)*(1-k));
+    const sc = k < 0.12 ? 0.5 + (k/0.12)*0.8 : (k < 0.26 ? 1.3 - ((k-0.12)/0.14)*0.3 : 1 - 0.1*((k-0.26)/0.74));
+    n.el.style.opacity = (k < 0.65 ? 1 : 1 - (k-0.65)/0.35) * uo;
+    n.el.style.transform = 'translate(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px) translate(-50%,-50%) scale(' + (sc*us).toFixed(2) + ')';
+  }
+};
+window.mpOnMyHit = function(dmg, hx, hy, hz){
+  const _d = (typeof dmg === 'number') ? dmg : MY_DMG;
+  if(typeof dmg === 'number') showDmgNum(hx, hy, hz, _d, false);
   lastMyHit = performance.now();
   hitMarkEl.style.opacity = 1; clearTimeout(hitMarkT); hitMarkT = setTimeout(() => { hitMarkEl.style.opacity = 0; }, 120);
-  const c = mp.conn; if(c && c.open){ try{ c.send({ t:'h', d:MY_DMG }); }catch(e){} }
+  const c = mp.conn; if(c && c.open){ try{ c.send({ t:'h', d:_d }); }catch(e){} }
 };
 window.mpRemote = { alive:false, x:0, y:0, z:0, qx:0, qy:0, qz:0, qw:1 };
-window.mpForceRemoteWings = function(){
-  R.wings = 3;
-  try{ mWL.forEach(o => { o.visible = false; }); mWR.forEach(o => { o.visible = false; }); }catch(e){}
+window.mpForceRemoteWings = function(kind){
+  R.wings = kind === 'l' ? 1 : kind === 'r' ? 2 : 3;
+  try{ mWL.forEach(o => { o.visible = !(R.wings & 1); }); mWR.forEach(o => { o.visible = !(R.wings & 2); }); }catch(e){}
 };
-window.mpSendMissileHit = function(){
+window.mpSendMissileHit = function(kind){
   const c = mp.conn;
   if(c && c.open){
-    try{ c.send({ t:'mw' }); }catch(e){}
-    try{ c.send({ t:'h', d: 25 }); }catch(e){}
+    try{ c.send({ t:'mw', k: kind || 'b' }); }catch(e){}
+    if(!kind || kind === 'b'){ try{ c.send({ t:'h', d: 25 }); }catch(e){} }
   }
 };
 window.mpSendMissileKill = function(){
@@ -6067,7 +6456,13 @@ function startPeer(){
   }
   setNet('🟡 جاري الاتصال بالشبكة…');
   peer = new Peer('f35jet-' + myCode, { debug:0 });
-  peer.on('open', () => { peerOpen = true; setNet('🟢 متصل — صديقك يقدر يلاقيك'); });
+  peer.on('open', () => {
+    peerOpen = true; setNet('🟢 متصل — صديقك يقدر يلاقيك');
+    if(window._pendingAiJoin){
+      const pending = window._pendingAiJoin; window._pendingAiJoin = null;
+      setTimeout(() => startConnect(pending.hostName, 'f35jet-' + pending.code), 250);
+    }
+  });
   peer.on('connection', onConn);
   peer.on('disconnected', () => { peerOpen = false; setNet('🟡 إعادة الاتصال…'); try{ peer.reconnect(); }catch(e){} });
   peer.on('error', err => {
@@ -6090,9 +6485,9 @@ function onData(conn, d){
   if(d.t === 'reject') return handleReject(conn, d);
   if(conn !== mp.conn) return;
   if(d.t === 's') handleState(d);
-  else if(d.t === 'h'){ const n = okNum(d.d) ? Math.min(30, Math.max(0, d.d)) : 20; damagePlayer(n); }
-  else if(d.t === 'mw'){ try{ forceBreakBothWings(); }catch(e){} }
-  else if(d.t === 'mk'){ try{ forceMissileDestroyPlane(); }catch(e){} }
+  else if(d.t === 'h'){ const n = okNum(d.d) ? Math.min(100, Math.max(0, d.d)) : 20; damagePlayer(n); }
+  else if(d.t === 'mw'){ try{ forceBreakBothWings(d.k === 'l' || d.k === 'r' ? d.k : 'b'); }catch(e){} }
+  else if(d.t === 'mk'){ try{ forceBreakBothWings('k'); }catch(e){} }
   else if(d.t === 'lk'){
     window._beingLocked = !!d.v;
     window._beingLockedAt = d.v ? performance.now() : 0;
@@ -6132,6 +6527,7 @@ function onClose(conn){
   if(mp.hostPending && mp.hostPending.conn === conn) failHost('انقطع الاتصال');
   if(conn === mp.conn){
     const oldName = R.name || 'الصديق';
+    if(activeMatch && activeMatch.mode === 'friend') finishMatch('انقطع الاتصال');
     mp.conn = null; R.has = false; R.alive = false; R.t = 0; resetRemoteBuf();
     window.mpRemote.alive = false;
     clearRemoteCombatState();
@@ -6149,11 +6545,20 @@ function handleInvite(conn, d){
   if(norm(d.to && d.to.name) !== norm(myName)){ conn.send({ t:'reject', r:'name' }); return; }
   if(mp.conn && mp.conn !== conn){ const old = mp.conn; mp.conn = null; try{ old.close(); }catch(e){} }
   mp.conn = conn; R.name = String(from.name || 'صديق').slice(0,14); R.has = false; R.alive = false; resetRemoteBuf();
-  /* أرسلني جنب صديقي (50م على يمينه) بنفس الاتجاه والارتفاع */
-  mp.spawn = { x: s.x + Math.cos(s.yaw)*50, z: s.z - Math.sin(s.yaw)*50, h: s.h, yaw: s.yaw };
-  conn.send({ t:'accept', name: myName });
+  /* إذا كان المضيف داخل مباراة، أبقه في مكانه وأرسل للضيف نقطة ظهور بجانبه */
+  const hostAlreadyPlaying = state === 'playing' && plane && plane.pos;
+  let guestSpawn;
+  if(hostAlreadyPlaying){
+    const yaw = Math.atan2(-new THREE.Vector3(0,0,-1).applyQuaternion(plane.quat).x, -new THREE.Vector3(0,0,-1).applyQuaternion(plane.quat).z);
+    const ground = terrainHeight(plane.pos.x + Math.cos(yaw)*55, plane.pos.z - Math.sin(yaw)*55);
+    guestSpawn = { x:plane.pos.x + Math.cos(yaw)*55, z:plane.pos.z - Math.sin(yaw)*55, h:ground, yaw:yaw };
+  } else {
+    guestSpawn = { x:s.x + Math.cos(s.yaw)*50, z:s.z - Math.sin(s.yaw)*50, h:s.h, yaw:s.yaw };
+    mp.spawn = guestSpawn;
+  }
+  conn.send({ t:'accept', name:myName, spawn:guestSpawn });
   try{ saveRoom(R.name, (from.code || String(conn.peer || '').replace(/^f35jet-/, ''))); }catch(e){}
-  enterGame();
+  if(!hostAlreadyPlaying) enterGame();
   toast('👥 انضممت لـ ' + R.name);
   appendChat('', 'انضممت لـ ' + R.name, false, true);
 }
@@ -6163,7 +6568,8 @@ function handleAccept(conn, d){
   clearTimeout(h.timer);
   mp.hostPending = null; mp.conn = conn;
   R.name = String(d.name || h.name).slice(0,14); R.has = false; R.alive = false; resetRemoteBuf();
-  mp.spawn = h.spawn;
+  const remoteSpawn = d && d.spawn;
+  mp.spawn = remoteSpawn && okNum(remoteSpawn.x) && okNum(remoteSpawn.z) && okNum(remoteSpawn.h) && okNum(remoteSpawn.yaw) ? remoteSpawn : h.spawn;
   try{ saveRoom(R.name, String(conn.peer || '').replace(/^f35jet-/, '')); }catch(e){}
   enterGame();
   toast('👥 ' + R.name + ' معك في اللعب');
@@ -6304,7 +6710,7 @@ document.head.appendChild(hst);
 const hbtn = document.createElement('button');
 hbtn.id = 'mpHostBtn';
 hbtn.textContent = '🔗 نسخ رابط دعوة عالمي';
-fbtn.after(hbtn);
+startBtn.after(hbtn); // الرابط في سطر مستقل، وزر اللعب مع صديق تحته مباشرةً
 function makeInviteLink(){
   if(location.protocol === 'file:'){
     toast('⚠️ ارفع ملف اللعبة إلى استضافة HTTPS مجانية أولاً، ثم انسخ رابط الدعوة');
@@ -6319,21 +6725,91 @@ async function shareInvite(){
   const link = makeInviteLink();
   if(!link) return;
   try{
-    if(navigator.share){
-      await navigator.share({ title:'دعوة للعب F-35', text:'ادخل معي لعبة F-35 بهذا الرابط:', url:link });
-    }else if(navigator.clipboard && navigator.clipboard.writeText){
+    if(navigator.clipboard && navigator.clipboard.writeText){
       await navigator.clipboard.writeText(link);
-      toast('✅ تم نسخ رابط الدعوة — أرسله لصديقك');
+      toast('✅ تم نسخ رابط الدعوة العالمي');
     }else{
       const a = document.createElement('textarea'); a.value = link;
-      a.style.cssText='position:fixed;opacity:0'; document.body.appendChild(a); a.select();
-      document.execCommand('copy'); a.remove(); toast('✅ تم نسخ رابط الدعوة');
+      a.style.cssText='position:fixed;opacity:0;pointer-events:none'; document.body.appendChild(a); a.select();
+      const copied = document.execCommand('copy'); a.remove();
+      if(copied) toast('✅ تم نسخ رابط الدعوة العالمي');
+      else if(navigator.share) await navigator.share({ title:'دعوة للعب F-35', text:'ادخل معي لعبة F-35 بهذا الرابط:', url:link });
+      else toast('تعذر النسخ من هذا المتصفح؛ انسخ الرابط يدوياً');
     }
   }catch(e){
-    if(e && e.name !== 'AbortError') toast('تعذر مشاركة الرابط؛ حاول نسخه مرة أخرى');
+    if(e && e.name !== 'AbortError') toast('تعذر نسخ الرابط؛ حاول مرة أخرى');
   }
 }
 hbtn.addEventListener('click', shareInvite);
+const aiInviteBtn = document.createElement('button');
+aiInviteBtn.id = 'mpAiInviteBtn';
+aiInviteBtn.type = 'button';
+aiInviteBtn.textContent = '🤖 إنشاء رابط دعوة لنموذج AI';
+hbtn.after(aiInviteBtn);
+const aiInviteStyle = document.createElement('style');
+aiInviteStyle.textContent = '#startScreen #mpAiInviteBtn{margin:8px auto 0;width:min(290px,86vw);padding:11px 20px;border:1px solid rgba(176,140,255,.55);border-radius:14px;background:linear-gradient(180deg,#b9a0ff,#6942bd 65%,#452b86);color:#fff;font-weight:800;box-shadow:0 7px 22px rgba(117,77,210,.35)}';
+document.head.appendChild(aiInviteStyle);
+async function shareAiInvite(){
+  if(location.protocol === 'file:'){ toast('⚠️ ارفع اللعبة على GitHub Pages أو HTTPS أولاً'); return; }
+  const suggested = 'AI-' + (100 + Math.floor(Math.random()*900));
+  const chosen = window.prompt('اكتب الاسم الذي سيظهر به نموذج AI داخل المباراة (حتى 14 حرفاً):', suggested);
+  if(chosen === null) return;
+  const agentName = String(chosen).trim().slice(0,14);
+  if(!agentName){ toast('اكتب اسماً صالحاً لنموذج AI'); return; }
+  const u = new URL(location.href);
+  u.searchParams.set('join', myCode);
+  u.searchParams.set('name', myName);
+  u.searchParams.set('agent', agentName);
+  u.searchParams.set('ai', '1');
+  const link = u.toString();
+  try{
+    if(navigator.clipboard && navigator.clipboard.writeText){ await navigator.clipboard.writeText(link); toast('🤖 تم نسخ رابط AI باسم ' + agentName); }
+    else { const a=document.createElement('textarea'); a.value=link; a.style.cssText='position:fixed;opacity:0'; document.body.appendChild(a); a.select(); const ok=document.execCommand('copy'); a.remove(); if(ok) toast('🤖 تم نسخ رابط AI باسم ' + agentName); else window.prompt('انسخ رابط دعوة AI:',link); }
+  }catch(e){ window.prompt('انسخ رابط دعوة AI:',link); }
+}
+aiInviteBtn.addEventListener('click', shareAiInvite);
+
+/* سجلا آخر المباريات: سجل AI وسجل الأصدقاء مستقلان مع مسح منفصل لكل واحد */
+const MATCH_AI_KEY = 'f35_aiMatchHistoryV1';
+const MATCH_FRIEND_KEY = 'f35_friendMatchHistoryV1';
+const historyArea = document.createElement('div');
+historyArea.id = 'matchHistoryArea';
+historyArea.innerHTML =
+  '<section class="matchHistoryCard"><div class="matchHistoryHead"><span>🤖 آخر مباريات الذكاء الاصطناعي</span><button type="button" id="clearAiHistory">مسح النتائج</button></div><div class="matchRows" id="aiMatchRows"></div></section>' +
+  '<section class="matchHistoryCard"><div class="matchHistoryHead"><span>👥 آخر مباريات الأصدقاء</span><button type="button" id="clearFriendHistory">مسح النتائج</button></div><div class="matchRows" id="friendMatchRows"></div></section>';
+const menuHint = startScreen.querySelector('.hint');
+if(menuHint) menuHint.after(historyArea); else startScreen.appendChild(historyArea);
+function readMatchHistory(key){
+  try{ const a = JSON.parse(LS.get(key) || '[]'); return Array.isArray(a) ? a.slice(0,10) : []; }
+  catch(e){ return []; }
+}
+function formatMatchTime(sec){
+  sec = Math.max(0, Math.floor(+sec || 0));
+  const m = Math.floor(sec/60), r = sec%60;
+  return m > 59 ? (Math.floor(m/60) + ' س ' + (m%60) + ' د') : (m + ' د ' + r + ' ث');
+}
+function renderMatchHistory(key, targetId, emptyText){
+  const box = $(targetId); if(!box) return;
+  box.textContent = '';
+  const rows = readMatchHistory(key);
+  if(!rows.length){ const empty = document.createElement('div'); empty.className = 'matchEmpty'; empty.textContent = emptyText; box.appendChild(empty); return; }
+  rows.forEach(rec => {
+    const row = document.createElement('div'); row.className = 'matchRow';
+    const title = document.createElement('b');
+    const when = rec.at ? new Date(rec.at).toLocaleString('ar-MA', {day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}) : '';
+    title.textContent = (rec.opponent || (rec.mode === 'ai' ? 'الذكاء الاصطناعي' : 'صديق')) + (rec.level ? ' · ' + rec.level : '');
+    const detail = document.createElement('span');
+    detail.textContent = (rec.result || 'انتهت الجولة') + ' · الوقت: ' + formatMatchTime(rec.duration) + ' · إسقاطات: ' + (rec.kills || 0) + ' · المسافة: ' + (Number(rec.distanceKm)||0).toFixed(1) + ' كم' + (when ? ' · ' + when : '');
+    row.append(title, detail); box.appendChild(row);
+  });
+}
+function renderAllMatchHistory(){
+  renderMatchHistory(MATCH_AI_KEY, 'aiMatchRows', 'لا توجد مباريات AI محفوظة بعد');
+  renderMatchHistory(MATCH_FRIEND_KEY, 'friendMatchRows', 'لا توجد مباريات مع الأصدقاء محفوظة بعد');
+}
+$('clearAiHistory').addEventListener('click', () => { LS.set(MATCH_AI_KEY, '[]'); renderAllMatchHistory(); });
+$('clearFriendHistory').addEventListener('click', () => { LS.set(MATCH_FRIEND_KEY, '[]'); renderAllMatchHistory(); });
+renderAllMatchHistory();
 
 /* فتح شاشة الاتصال تلقائياً عند دخول اللاعب من رابط دعوة */
 const inviteParams = new URLSearchParams(location.search);
@@ -6344,9 +6820,11 @@ if(/^[A-Z0-9]{6}$/.test(incomingCode) && incomingCode !== myCode){
   fLinkIn.value = location.href;
   LS.set('f35_fname', fNameIn.value);
   LS.set('f35_flink', fLinkIn.value);
+  const isAiInvite = inviteParams.get('ai') === '1' && !!assignedAgentName;
+  if(isAiInvite) window._pendingAiJoin = { hostName:fNameIn.value, code:incomingCode, agentName:assignedAgentName };
   setTimeout(() => {
     panel.classList.remove('hidden');
-    setMsg('وصلت عبر رابط دعوة. اضغط «ابدأ» للانضمام.', 'ok');
+    setMsg(isAiInvite ? ('🤖 رابط AI جاهز — اسمك داخل المباراة: ' + assignedAgentName + ' · جارٍ الاتصال بالمضيف تلقائياً') : 'وصلت عبر رابط دعوة. اضغط «ابدأ» للانضمام.', 'ok');
   }, 900);
 }
 
@@ -6538,10 +7016,10 @@ renderRooms();
 
 /* ═══ اللعب الفردي ضد الذكاء الاصطناعي ═══ */
 const AI_LEVELS = {
-  easy:   { name:'سهل',    hp:90,  spd:0.55, turn:0.85, err:0.040, range:1100, fire:[1.4,1.8], cone:0.12, dmg:3, msl:12, mslRange:1500, lead:0.5, flare:false },
-  medium: { name:'متوسط',  hp:150, spd:0.68, turn:1.20, err:0.020, range:1400, fire:[2.0,1.2], cone:0.09, dmg:4, msl:8,  mslRange:1800, lead:0.9, flare:true },
-  hard:   { name:'صعب',    hp:220, spd:0.82, turn:1.70, err:0.008, range:1700, fire:[3.0,0.7], cone:0.06, dmg:5, msl:5,  mslRange:2100, lead:1.0, flare:true },
-  insane: { name:'مستحيل', hp:320, spd:0.95, turn:2.30, err:0.003, range:2100, fire:[4.0,0.5], cone:0.045,dmg:6, msl:3.2,mslRange:2400, lead:1.0, flare:true }
+  easy:   { name:'سهل',    hp:200,  spd:0.55, turn:0.85, err:0.040, range:1100, fire:[1.4,1.8], cone:0.12, dmg:3, msl:12, mslRange:1500, lead:0.5, flare:false },
+  medium: { name:'متوسط',  hp:200, spd:0.68, turn:1.20, err:0.020, range:1400, fire:[2.0,1.2], cone:0.09, dmg:4, msl:8,  mslRange:1800, lead:0.9, flare:true },
+  hard:   { name:'صعب',    hp:200, spd:0.82, turn:1.70, err:0.008, range:1700, fire:[3.0,0.7], cone:0.06, dmg:5, msl:5,  mslRange:2100, lead:1.0, flare:true },
+  insane: { name:'مستحيل', hp:200, spd:0.95, turn:2.30, err:0.003, range:2100, fire:[4.0,0.5], cone:0.045,dmg:6, msl:3.2,mslRange:2400, lead:1.0, flare:true }
 };
 const ai = { on:false, lv:null, pos:new THREE.Vector3(), fwd:new THREE.Vector3(0,0,-1), quat:new THREE.Quaternion(), speed:0, hp:0, alive:false, respawnT:0,
   firing:false, burstT:0, mslCd:6, flareCd:0, wings:0, err:new THREE.Vector3(), errT:0, evadeT:0, evadeDir:new THREE.Vector3(), roll:0 };
@@ -6553,7 +7031,8 @@ function aiOnSend(d){
   else if(d.t === 'mk') aiKill();
 }
 function aiDamage(n){ if(!ai.alive) return; ai.hp -= n; if(ai.hp <= 0) aiKill(); }
-function aiKill(){ if(!ai.alive) return; ai.alive = false; ai.respawnT = 6; ai.firing = false; }
+window.__aiRawHp = () => (ai.on && ai.alive) ? Math.max(0, ai.hp) : null;
+function aiKill(){ if(!ai.alive) return; ai.alive = false; ai.respawnT = 6; ai.firing = false; bs.rew -= 3; }
 function aiSpawn(){
   const L = ai.lv, a = Math.random()*Math.PI*2, d = 2600 + Math.random()*900, lim = WORLD_HALF - 2500;
   ai.pos.set(clamp(plane.pos.x + Math.cos(a)*d, -lim, lim), 0, clamp(plane.pos.z + Math.sin(a)*d, -lim, lim));
@@ -6561,9 +7040,57 @@ function aiSpawn(){
   ai.fwd.set(plane.pos.x - ai.pos.x, 0, plane.pos.z - ai.pos.z).normalize();
   ai.speed = L.spd*MAX_SPEED; ai.hp = L.hp; ai.alive = true; ai.wings = 0; ai.firing = false; ai.burstT = 0;
   ai.mslCd = 5 + Math.random()*4; ai.flareCd = 0; ai.evadeT = 0; ai.roll = 0; ai.fall = null;
+  try{ aiPickTac(); }catch(e){}
   R.snap = true; R.buf.length = 0;
 }
 const _a1 = new THREE.Vector3(), _a2 = new THREE.Vector3(), _a3 = new THREE.Vector3(), _a4 = new THREE.Vector3(), _aM = new THREE.Matrix4(), _aQ = new THREE.Quaternion(), _aUp = new THREE.Vector3(0,1,0), _aZ = new THREE.Vector3(0,0,1), _a0 = new THREE.Vector3();
+/* ═══ دماغ العدو: يجرّب تكتيكات، يتعلّم أيّها ينجح ضدك، يتذكّر أسلوبك بين الجلسات، ولا يكرّر نفسه ═══ */
+const TACS = ['pursuit','highside','flank','hitrun','lowsweep'], BRAIN_KEY = 'f35_aiBrainV1';
+const brain = (function(){ let b = null; try{ b = JSON.parse(LS.get(BRAIN_KEY) || 'null'); }catch(e){}
+  if(!b || typeof b !== 'object') b = {};
+  b.t = b.t || {}; TACS.forEach(k => { const o = b.t[k] || {}; b.t[k] = { n:+o.n || 0, v:+o.v || 0 }; });
+  b.h = Object.assign({ flare:0.5, turn:0, games:0 }, b.h || {});
+  return b; })();
+const brainSave = () => { try{ LS.set(BRAIN_KEY, JSON.stringify(brain)); }catch(e){} };
+const bs = { tac:'pursuit', recent:[], rew:0, tacT:0, php:0, hp0:0, pa:true, pf:new THREE.Vector3(), mslT:0, mslF:0, fl0:0, salvo:0, away:0, side:1, started:false };
+const _b1 = new THREE.Vector3();
+function aiPickTac(){
+  const T = brain.t, k0 = bs.tac; let N = 1; TACS.forEach(k => N += T[k].n);
+  if(bs.started){ const o = T[k0]; o.v += (bs.rew - o.v)/Math.min(12, o.n + 1); o.n++; }
+  bs.rew = 0; bs.started = true;
+  const rc = bs.recent, n2 = rc.length, ban = (n2 >= 2 && rc[n2-1] === rc[n2-2]) ? rc[n2-1] : null; /* لا يكرر نفس التكتيك أكثر من مرتين متتاليتين */
+  let best = k0, bv = -1e9;
+  TACS.forEach(k => { if(k === ban) return; const t = T[k], sc = t.v + 0.9*Math.sqrt(Math.log(N + 1)/(t.n + 1)) - (k === k0 ? 0.9 : 0) - (bs.recent.indexOf(k) >= 0 ? 0.35 : 0) + Math.random()*0.5;
+    if(sc > bv){ bv = sc; best = k; } });
+  bs.recent.push(best); if(bs.recent.length > 3) bs.recent.shift();
+  bs.tac = best; bs.tacT = 9 + Math.random()*10; bs.side = Math.random() < 0.5 ? 1 : -1; bs.away = 0; brainSave();
+}
+function aiLearn(dt, live){
+  if(live){
+    if(playerHP < bs.php) bs.rew += (bs.php - playerHP)*0.1;
+    if(ai.alive && ai.hp < bs.hp0) bs.rew -= (bs.hp0 - ai.hp)*0.1;
+    _b1.set(0,0,-1).applyQuaternion(plane.quat); _b1.y = 0;
+    if(_b1.lengthSq() > 1e-4){ _b1.normalize();
+      if(bs.pf.lengthSq() > 0){ const dl = (_b1.x - bs.pf.x)*(-_b1.z) + (_b1.z - bs.pf.z)*_b1.x; brain.h.turn += (Math.max(-1, Math.min(1, dl*40)) - brain.h.turn)*Math.min(1, dt*0.05); }
+      bs.pf.copy(_b1); }
+    if(flareReady < bs.fl0 && bs.mslT > 0) bs.mslF = 1;
+  }
+  bs.php = playerHP; bs.hp0 = ai.hp; bs.fl0 = flareReady;
+  if(bs.pa && !plane.alive) bs.rew += 5; bs.pa = plane.alive;
+  if(bs.mslT > 0){ bs.mslT -= dt; if(bs.mslT <= 0){ brain.h.flare += (bs.mslF - brain.h.flare)*0.3; brainSave(); } }
+  if(bs.salvo > 0){ bs.salvo -= dt; if(bs.salvo <= 0 && live && ai.alive){ try{ spawnRemoteMissile(ai.pos.x + ai.fwd.x*5, ai.pos.y + ai.fwd.y*5 - 0.5, ai.pos.z + ai.fwd.z*5, ai.fwd.x, ai.fwd.y, ai.fwd.z); }catch(e){} } }
+  bs.tacT -= dt; if(bs.tacT <= 0 && live) aiPickTac();
+}
+function aiSteer(des, toP, dist, live, dt){
+  if(!live) return;
+  if(bs.away > 0){ bs.away -= dt; des.set(ai.fwd.x, 0.35, ai.fwd.z); return; }
+  const tc = bs.tac;
+  if(tc === 'highside') des.y += dist*0.45;
+  else if(tc === 'lowsweep') des.y -= Math.min(dist*0.25, 250);
+  else if(tc === 'flank' && dist > 800){ des.x += -toP.z*bs.side*dist*0.55; des.z += toP.x*bs.side*dist*0.55; }
+  else if(tc === 'hitrun' && dist < 450) bs.away = 2.5 + Math.random()*2;
+  if(bs.pf.lengthSq() > 0){ const k = brain.h.turn*0.06*dist; des.x += -bs.pf.z*k; des.z += bs.pf.x*k; } /* يتوقّع جهة التفافك المعتادة */
+}
 function aiPush(){
   _aM.lookAt(_a0.set(0,0,0), ai.fwd, _aUp);
   ai.quat.setFromRotationMatrix(_aM); _aQ.setFromAxisAngle(_aZ, ai.roll); ai.quat.multiply(_aQ);
@@ -6595,6 +7122,7 @@ function aiTick(dt){
     return;
   }
   const P = plane.pos, live = plane.alive && state === 'playing';
+  aiLearn(dt, live);
   _a1.copy(P).sub(ai.pos); const dist = Math.max(1, _a1.length()); const toP = _a2.copy(_a1).divideScalar(dist);
   /* نقطة التصويب مع تقدير حركة اللاعب (حسب المستوى) وخطأ تصويب يتغير */
   _a3.set(0,0,-1).applyQuaternion(plane.quat).multiplyScalar(plane.speed);
@@ -6602,6 +7130,7 @@ function aiTick(dt){
   const des = _a4.copy(P).addScaledVector(_a3, lt);
   ai.errT -= dt; if(ai.errT <= 0){ ai.errT = 0.6 + Math.random()*0.8; ai.err.set(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5).multiplyScalar(0.6*L.err*dist); }
   des.add(ai.err).sub(ai.pos);
+  aiSteer(des, toP, dist, live, dt);
   if(!live){ des.copy(ai.fwd).add(_a0.set(-ai.fwd.z, 0, ai.fwd.x).multiplyScalar(0.25)); }
   else if(dist < 320){ des.copy(ai.fwd); des.y += 0.6; }
   if(ai.evadeT > 0){ ai.evadeT -= dt; des.copy(ai.evadeDir); }
@@ -6628,20 +7157,21 @@ function aiTick(dt){
   /* إطلاق الرصاص */
   const angTo = Math.acos(clamp(ai.fwd.dot(toP), -1, 1));
   if(live && angTo < L.cone && dist < L.range){
-    ai.burstT -= dt; if(ai.burstT <= 0){ ai.firing = !ai.firing; ai.burstT = ai.firing ? L.fire[0] : L.fire[1]; }
+    ai.burstT -= dt; if(ai.burstT <= 0){ ai.firing = !ai.firing; ai.burstT = (ai.firing ? L.fire[0] : L.fire[1])*(0.6 + Math.random()*0.8); }
   } else { ai.firing = false; ai.burstT = 0; }
   /* إطلاق الصواريخ */
   ai.mslCd -= dt; ai.flareCd -= dt;
-  if(live && ai.mslCd <= 0 && angTo < 0.22 && dist > 500 && dist < L.mslRange){
+  if(live && ai.mslCd <= 0 && angTo < 0.22 && dist > 500 && dist < L.mslRange*(brain.h.flare < 0.35 ? 1.25 : 1) && (brain.h.flare < 0.6 || flareReady <= 0 || Math.random() < 0.004)){
     try{ spawnRemoteMissile(ai.pos.x + ai.fwd.x*5, ai.pos.y + ai.fwd.y*5 - 0.5, ai.pos.z + ai.fwd.z*5, ai.fwd.x, ai.fwd.y, ai.fwd.z); }catch(e){}
-    ai.mslCd = L.msl*(0.8 + Math.random()*0.4);
+    bs.mslT = 4; bs.mslF = 0; if(brain.h.flare >= 0.6) bs.salvo = 0.9; /* يعرف أنك تراوغ بالشعلات: يطلق صاروخين متتاليين أو ينتظر نفادها */
+    ai.mslCd = L.msl*(0.8 + Math.random()*0.4)*(brain.h.flare < 0.35 ? 0.75 : 1.1);
   }
   /* مراوغة الصواريخ بالشعلات (صعب ومستحيل) */
   if(L.flare && ai.flareCd <= 0){
     for(let i=0;i<MAX_MISSILES;i++){ const m = missileData[i];
       if(m && m.own && (m.px-ai.pos.x)**2 + (m.py-ai.pos.y)**2 + (m.pz-ai.pos.z)**2 < 1e6){
         try{ onData(fakeConn, { t:'fl' }); }catch(e){}
-        ai.flareCd = 7; ai.evadeT = 1.4;
+        ai.flareCd = 5 + Math.random()*4; ai.evadeT = 1 + Math.random()*1.2;
         ai.evadeDir.set(-ai.fwd.z, (Math.random()-0.5)*0.6, ai.fwd.x).multiplyScalar(Math.random() < 0.5 ? -1 : 1).add(ai.fwd.clone().multiplyScalar(0.3)).normalize();
         break; }
     }
@@ -6650,14 +7180,51 @@ function aiTick(dt){
 }
 function startAI(key){
   const lv = AI_LEVELS[key]; if(!lv) return;
-  LS.set('f35_aiLv', key);
+  LS.set('f35_aiLv', key); brain.h.games++; brainSave(); bs.started = false; bs.rew = 0;
   ai.lv = lv; ai.on = true; ai.alive = false; ai.respawnT = 1.5; ai.wings = 0; ai.firing = false;
   window._aiMode = true; window.aiDmg = lv.dmg;
   if(mp.conn && mp.conn !== fakeConn){ try{ mp.conn.close(); }catch(e){} }
   mp.conn = fakeConn; R.name = 'العدو'; R.has = false; R.alive = false; resetRemoteBuf();
   enterGame();
-  toast('🎯 المستوى: ' + lv.name + ' — قاتل طائرة الذكاء الاصطناعي');
+  toast('🎯 المستوى: ' + lv.name + ' — قاتل طائرة الذكاء الاصطناعي' + (brain.h.games > 1 ? ' · 🧠 العدو يتذكّر أسلوبك' : ''));
 }
+
+let activeMatch = null;
+function beginMatch(){
+  const mode = ai.on ? 'ai' : 'friend';
+  activeMatch = {
+    mode,
+    startedAt: performance.now(),
+    at: Date.now(),
+    startDistance: plane.distance || 0,
+    kills: 0,
+    opponent: mode === 'ai' ? 'الذكاء الاصطناعي' : (R.name || 'صديق'),
+    level: mode === 'ai' && ai.lv ? ai.lv.name : ''
+  };
+}
+function finishMatch(reason){
+  if(!activeMatch) return;
+  const m = activeMatch; activeMatch = null;
+  const duration = Math.max(0, (performance.now() - m.startedAt) / 1000);
+  const distanceKm = Math.max(0, ((plane.distance || 0) - m.startDistance) / 1000);
+  let result;
+  if(reason === 'انقطع الاتصال') result = 'انتهت المباراة بسبب انقطاع الاتصال';
+  else if(reason === 'مغادرة اللاعب') result = 'غادرت المباراة';
+  else if(reason === 'surrender') result = 'انسحبت من المباراة';
+  else if(reason === 'shot') result = m.mode === 'ai' ? 'أسقطك الذكاء الاصطناعي' : 'أسقطك الخصم';
+  else if(reason === 'collision') result = 'انتهت بتصادم الطائرتين';
+  else if(m.kills > 0) result = 'إسقاطات ناجحة: ' + m.kills;
+  else result = 'انتهت الجولة دون إسقاطات';
+  const rec = { mode:m.mode, at:Date.now(), opponent:m.opponent, level:m.level, result, duration, kills:m.kills, distanceKm:+distanceKm.toFixed(2) };
+  const key = m.mode === 'ai' ? MATCH_AI_KEY : MATCH_FRIEND_KEY;
+  const list = readMatchHistory(key); list.unshift(rec);
+  LS.set(key, JSON.stringify(list.slice(0,10)));
+  renderAllMatchHistory();
+}
+window.__f35FinishMatch = finishMatch;
+const oldAddKillForHistory = window.mpAddKill;
+window.mpAddKill = function(){ if(activeMatch) activeMatch.kills++; return oldAddKillForHistory && oldAddKillForHistory.apply(this, arguments); };
+$('retryBtn').addEventListener('click', () => { beginMatch(); });
 const aiMenu = document.createElement('div'); aiMenu.className = 'screen hidden'; aiMenu.id = 'aiMenu';
 aiMenu.innerHTML = '<h2>🎯 اختر مستوى الصعوبة</h2><p style="margin:0">ستقاتل طائرة يقودها الذكاء الاصطناعي</p><div id="aiLevels">' +
   '<button type="button" class="lv_easy" data-lv="easy"><span>🟢 سهل</span><small>بطيء وتصويبه ضعيف</small></button>' +
@@ -6674,6 +7241,53 @@ aiMenu.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', ()
 $('aiBack').addEventListener('click', () => aiMenu.classList.add('hidden'));
 const origRender = renderer.render;
 renderer.render = function(s, c){ try{ mpFrame(); }catch(e){} return origRender.call(renderer, s, c); };
+
+/* ═══ حفظ الرحلة كاملة: تكمل من حيث توقفت حتى بعد إغلاق اللعبة ═══ */
+const RUN_KEY = 'f35RunV1';
+function runSave(){
+  try{
+    if(!ai.on) return;
+    if(state === 'dead' || (state === 'playing' && !plane.alive)){ localStorage.removeItem(RUN_KEY); return; }
+    if(state !== 'playing') return;
+    LS.set(RUN_KEY, JSON.stringify({ ts:Date.now(), k:LS.get('f35_aiLv') || 'easy', p:[plane.pos.x, plane.pos.y, plane.pos.z], q:[plane.quat.x, plane.quat.y, plane.quat.z, plane.quat.w],
+      sp:plane.speed, tsp:plane.targetSpeed, d:plane.distance, f:fuel, hp:playerHP, wl:wingLeftIntact ? 1 : 0, wr:wingRightIntact ? 1 : 0, wt:wingBreakTimer,
+      m:[missileReady, missileReserve, flareReady, flareReserve, magAmmo], v:viewMode,
+      a:ai.alive ? { hp:ai.hp, p:[ai.pos.x, ai.pos.y, ai.pos.z], f:[ai.fwd.x, ai.fwd.y, ai.fwd.z], sp:ai.speed, w:ai.wings } : null }));
+  }catch(e){}
+}
+function wingSilent(left){
+  if(left){ wingLeftIntact = false; if(wingLeftMesh) wingLeftMesh.visible = false; if(wingLeftEdgeLine) wingLeftEdgeLine.visible = false; }
+  else { wingRightIntact = false; if(wingRightMesh) wingRightMesh.visible = false; if(wingRightEdgeLine) wingRightEdgeLine.visible = false; }
+  activeBreaks.push({ localX:(left ? -1 : 1)*PLANE_SCALE, localY:0, localZ:0.3*PLANE_SCALE });
+}
+function runRestore(S){
+  startAI(S.k || 'easy');
+  plane.pos.set(S.p[0], Math.max(S.p[1], terrainHeight(S.p[0], S.p[2]) + 60), S.p[2]);
+  plane.quat.set(S.q[0], S.q[1], S.q[2], S.q[3]).normalize();
+  plane.speed = S.sp; plane.targetSpeed = S.tsp; plane.distance = S.d || 0; plane.velocityY = 0;
+  fuel = S.f; updateFuelHUD(); playerHP = S.hp;
+  missileReady = S.m[0]; missileReserve = S.m[1]; flareReady = S.m[2]; flareReserve = S.m[3]; magAmmo = S.m[4]; updateAmmoHUD();
+  if(!S.wl) wingSilent(true); if(!S.wr) wingSilent(false);
+  if(!S.wl || !S.wr){ wingBreakTimer = S.wt; wingTimerEl.classList.remove('hidden'); updateWingTimerDisplay(); }
+  const f = new THREE.Vector3(0,0,-1).applyQuaternion(plane.quat);
+  camHeading = Math.atan2(f.x, -f.z); lastFPYaw = camHeading; camLook.copy(plane.pos);
+  planeGroup.position.copy(plane.pos); planeGroup.quaternion.copy(plane.quat);
+  if(S.v && S.v !== viewMode){ try{ document.getElementById('btnView').click(); }catch(e){} }
+  if(S.a){ ai.alive = true; ai.hp = S.a.hp; ai.pos.set(S.a.p[0], S.a.p[1], S.a.p[2]); ai.fwd.set(S.a.f[0], S.a.f[1], S.a.f[2]).normalize(); ai.speed = S.a.sp; ai.wings = S.a.w || 0; ai.fall = null; ai.mslCd = 6; R.snap = true; R.buf.length = 0; }
+  toast('▶ تمّت استعادة رحلتك الأخيرة');
+}
+try{
+  const raw = LS.get(RUN_KEY), S = raw ? JSON.parse(raw) : null;
+  if(S && S.p && S.q && S.m && Date.now() - S.ts < 7*864e5){
+    const lv = aiMenu.querySelector('#aiLevels'), b = document.createElement('button');
+    b.type = 'button'; b.className = 'lv_medium'; b.innerHTML = '<span>▶ متابعة آخر رحلة</span><small>تكمل من حيث توقفت</small>';
+    b.addEventListener('click', () => { aiMenu.classList.add('hidden'); runRestore(S); });
+    lv.insertBefore(b, lv.firstChild);
+  }
+}catch(e){}
+setInterval(runSave, 3000);
+document.addEventListener('visibilitychange', () => { if(document.hidden) runSave(); });
+window.addEventListener('pagehide', runSave);
 
 window.addEventListener('pagehide', (event) => {
   // لا تُدمّر PeerJS إذا كان المتصفح يضع الصفحة في ذاكرة الرجوع السريع.
@@ -6765,33 +7379,37 @@ loadPeerLib(startPeer);
   if(rb){ const hb = document.createElement('button'); hb.id = 'homeBtn'; hb.textContent = '🏠 القائمة الرئيسية'; rb.after(hb); hb.addEventListener('click', () => location.reload()); }
 })();
 </script>
+<div id="atmoVig" style="position:fixed;inset:0;pointer-events:none;display:none;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 58%,rgba(8,14,26,.26) 100%)"></div>
+<style>#dmgPreview{display:none;position:fixed;left:50%;top:34%;transform:translate(-50%,-50%);z-index:35;padding:4px 16px;font:900 26px Roboto,"Arial Black",Arial,sans-serif;color:hsl(27,100%,52%);text-shadow:-1.5px -1.5px 0 #000,1.5px -1.5px 0 #000,-1.5px 1.5px 0 #000,1.5px 1.5px 0 #000,0 2px 3px rgba(0,0,0,.7);pointer-events:none;direction:ltr}body.uiEdit #dmgPreview{display:block}</style>
+<div id="dmgPreview">18</div>
 <div id="uiEditOverlay"></div>
 <div id="uiEditBar"><span>اسحب أي عنصر لتحريكه · اضغط عليه للتعديل</span><button type="button" class="reset" id="uiEditResetAll">إعادة الكل</button><button type="button" class="done" id="uiEditDone">تم</button></div>
 <div id="uiEditPop"><h4><span id="uiPopTitle"></span><span class="x" id="uiPopClose">✕</span></h4>
   <label>الحجم <b id="uiPopSizeV">100%</b></label><input type="range" id="uiPopSize" min="50" max="220" value="100">
   <div id="uiPopWRow"><label>العرض <b id="uiPopWV">100%</b></label><input type="range" id="uiPopW" min="40" max="300" value="100"></div>
   <label>الشفافية <b id="uiPopOpV">100%</b></label><input type="range" id="uiPopOp" min="15" max="100" value="100">
+  <div id="uiPopDmgRow" style="display:none"><label>أقل ضرر <b id="uiPopDmgMinV">10</b></label><input type="range" id="uiPopDmgMin" min="1" max="100" value="10"><label>أعلى ضرر <b id="uiPopDmgMaxV">20</b></label><input type="range" id="uiPopDmgMax" min="1" max="100" value="20"></div>
   <button type="button" id="uiPopReset">إعادة ضبط هذا العنصر</button></div>
 <script>
 (function(){
   const ITEMS = [
     ['hud','عدادات السرعة والارتفاع'],['btnSettings','زر الإعدادات'],['speedSlider','مقبض السرعة'],['zoomSlider','شريط التكبير'],
     ['fuelWrap','شريط الوقود'],['ammoHUD','عداد الذخيرة'],['btnFire','زر النار'],['btnMissile','زر الصاروخ'],
-    ['btnFlare','زر الشعلات'],['btnAutoAim','زر التصويب التلقائي'],['btnView','زر الكاميرا'],['btnChat','زر الشات'],['chatPanel','قائمة الشات'],['stickBase','عصا التحكم']
+    ['btnFlare','زر الشعلات'],['btnAutoAim','زر التصويب التلقائي'],['btnView','زر الكاميرا'],['btnCtrlMode','زر تغيير التحكم'],['btnChat','زر الشات'],['chatPanel','قائمة الشات'],['stickBase','عصا التحكم'],['dmgPreview','أرقام الضرر']
   ];
   const KEY = 'uiLayoutV1';
   let cfg = {};
   try{ cfg = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; }catch(e){ cfg = {}; }
-  const save = () => { try{ localStorage.setItem(KEY, JSON.stringify(cfg)); }catch(e){} };
+  const save = () => { try{ cfg.__u = window.__U || 1; localStorage.setItem(KEY, JSON.stringify(cfg)); }catch(e){} };
   const get = id => cfg[id] || (cfg[id] = (id === 'stickBase' ? { fx:Math.round(innerWidth*0.12), fy:Math.round(innerHeight*0.66), s:1, o:1, fixed:false } : { x:0, y:0, s:1, o:1, w:1 }));
   function apply(id){
     const el = document.getElementById(id); if(!el) return;
     const c = cfg[id];
     if(id === 'stickBase'){
       const S = window.__stick;
-      if(!c){ S.fixed = false; S.s = 1; S.o = 1; el.style.transform = ''; if(!document.body.classList.contains('uiEdit')) el.style.opacity = '0'; return; }
-      S.fixed = false; S.s = c.s; S.o = c.o;
-      el.style.transform = 'translate(-50%,-50%) scale(' + c.s + ')';
+      if(!c){ S.fixed = false; S.s = window.__U || 1; S.o = 1; el.style.transform = 'translate(-50%,-50%) scale(' + S.s + ')'; if(!document.body.classList.contains('uiEdit')) el.style.opacity = '0'; return; }
+      S.fixed = false; S.s = c.s * (window.__U || 1); S.o = c.o;
+      el.style.transform = 'translate(-50%,-50%) scale(' + S.s + ')';
       if(!document.body.classList.contains('uiEdit')) el.style.opacity = '0';
       return;
     }
@@ -6805,6 +7423,17 @@ loadPeerLib(startPeer);
   const overlay = document.getElementById('uiEditOverlay'), pop = document.getElementById('uiEditPop');
   const sizeIn = document.getElementById('uiPopSize'), opIn = document.getElementById('uiPopOp'), wIn = document.getElementById('uiPopW');
   let sel = null, drag = null;
+  window.__dmgUi = () => cfg.dmgPreview || null;
+  /* ضرر الرصاص: أقل/أعلى */
+  const dmgR = window.__dmgRange || (window.__dmgRange = { min:10, max:20 });
+  try{ const j = JSON.parse(localStorage.getItem('dmgRangeV1') || 'null'); if(j && j.min >= 1 && j.max >= j.min && j.max <= 100){ dmgR.min = j.min|0; dmgR.max = j.max|0; } }catch(e){}
+  const dMinIn = document.getElementById('uiPopDmgMin'), dMaxIn = document.getElementById('uiPopDmgMax');
+  const syncDmg = () => { dMinIn.value = dmgR.min; dMaxIn.value = dmgR.max; document.getElementById('uiPopDmgMinV').textContent = dmgR.min; document.getElementById('uiPopDmgMaxV').textContent = dmgR.max; };
+  const saveDmg = () => { try{ localStorage.setItem('dmgRangeV1', JSON.stringify(dmgR)); }catch(e){} };
+  const resetDmg = () => { dmgR.min = 10; dmgR.max = 20; syncDmg(); saveDmg(); };
+  dMinIn.addEventListener('input', () => { dmgR.min = +dMinIn.value; if(dmgR.max < dmgR.min) dmgR.max = dmgR.min; syncDmg(); saveDmg(); });
+  dMaxIn.addEventListener('input', () => { dmgR.max = +dMaxIn.value; if(dmgR.min > dmgR.max) dmgR.min = dmgR.max; syncDmg(); saveDmg(); });
+  window.rollMyDmg = () => dmgR.min + Math.floor(Math.random() * (dmgR.max - dmgR.min + 1));
   const stop = e => { e.stopPropagation(); };
   ['touchstart','touchmove','touchend','mousedown','mousemove','mouseup','click','wheel','contextmenu'].forEach(t => overlay.addEventListener(t, e => { stop(e); if(e.cancelable) e.preventDefault(); }, { passive:false }));
   [pop, document.getElementById('uiEditBar')].forEach(p => ['touchstart','touchmove','mousedown','pointerdown'].forEach(t => p.addEventListener(t, stop)));
@@ -6831,7 +7460,8 @@ loadPeerLib(startPeer);
     const el = document.getElementById(sel), r = el.getBoundingClientRect(), c = get(sel);
     document.getElementById('uiPopTitle').textContent = (ITEMS.find(i => i[0] === sel) || [0,''])[1];
     sizeIn.value = Math.round(c.s*100); opIn.value = Math.round(c.o*100);
-    const isStick = sel === 'stickBase'; document.getElementById('uiPopWRow').style.display = isStick ? 'none' : 'block';
+    const isStick = sel === 'stickBase'; document.getElementById('uiPopWRow').style.display = (isStick || sel === 'dmgPreview') ? 'none' : 'block';
+    const _isFire = sel === 'btnFire'; document.getElementById('uiPopDmgRow').style.display = _isFire ? 'block' : 'none'; if(_isFire) syncDmg();
     wIn.value = Math.round((c.w||1)*100); document.getElementById('uiPopWV').textContent = wIn.value + '%';
     document.getElementById('uiPopSizeV').textContent = sizeIn.value + '%';
     document.getElementById('uiPopOpV').textContent = opIn.value + '%';
@@ -6864,15 +7494,15 @@ loadPeerLib(startPeer);
   wIn.addEventListener('input', () => { if(!sel || sel === 'stickBase') return; const c = get(sel); c.w = wIn.value/100; document.getElementById('uiPopWV').textContent = wIn.value + '%'; apply(sel); save(); });
   sizeIn.addEventListener('input', () => { if(!sel) return; const c = get(sel); c.s = sizeIn.value/100; document.getElementById('uiPopSizeV').textContent = sizeIn.value + '%'; apply(sel); save(); });
   opIn.addEventListener('input', () => { if(!sel) return; const c = get(sel); c.o = opIn.value/100; document.getElementById('uiPopOpV').textContent = opIn.value + '%'; apply(sel); save(); });
-  document.getElementById('uiPopReset').addEventListener('click', () => { if(!sel) return; delete cfg[sel]; apply(sel); save(); showPop(); });
+  document.getElementById('uiPopReset').addEventListener('click', () => { if(!sel) return; if(sel === 'btnFire') resetDmg(); delete cfg[sel]; apply(sel); save(); showPop(); });
   document.getElementById('uiPopClose').addEventListener('click', () => { select(null); pop.style.display = 'none'; });
-  document.getElementById('uiEditResetAll').addEventListener('click', () => { cfg = {}; ITEMS.forEach(([id]) => apply(id)); save(); showPop(); });
+  document.getElementById('uiEditResetAll').addEventListener('click', () => { cfg = {}; resetDmg(); ITEMS.forEach(([id]) => apply(id)); save(); showPop(); });
 
   function openEdit(){
     document.getElementById('settingsPanel').classList.add('hidden');
     document.body.classList.add('uiEdit');
     ITEMS.forEach(([id]) => { const el = document.getElementById(id); if(el) el.classList.add('uiEditable'); });
-    { const b = document.getElementById('stickBase'), c = get('stickBase'); b.style.left = c.fx + 'px'; b.style.top = c.fy + 'px'; b.style.transform = 'translate(-50%,-50%) scale(' + c.s + ')'; if(!c.fixed && !cfg.stickBase){ /* لا شيء */ } }
+    { const b = document.getElementById('stickBase'), c = get('stickBase'); b.style.left = c.fx + 'px'; b.style.top = c.fy + 'px'; b.style.transform = 'translate(-50%,-50%) scale(' + (c.s * (window.__U || 1)) + ')'; if(!c.fixed && !cfg.stickBase){ /* لا شيء */ } }
     select(null); pop.style.display = 'none';
   }
   function closeEdit(){
@@ -6883,6 +7513,27 @@ loadPeerLib(startPeer);
   document.getElementById('openUiEdit').addEventListener('click', openEdit);
   ITEMS.forEach(([id]) => apply(id));
   document.getElementById('uiEditDone').addEventListener('click', closeEdit);
+  window.__uiRefit = function(){
+    const U = window.__U || 1, prev = cfg.__u || 1;
+    if(Math.abs(U - prev) > 0.001){
+      const k = U / prev;
+      ITEMS.forEach(([id]) => { const c = cfg[id]; if(c && id !== 'stickBase'){ c.x = Math.round((c.x||0)*k); c.y = Math.round((c.y||0)*k); } });
+      cfg.__u = U; save();
+    }
+    ITEMS.forEach(([id]) => apply(id));
+    if(innerWidth < 50) return;
+    let moved = false;
+    ITEMS.forEach(([id]) => {
+      const c = cfg[id], el = document.getElementById(id); if(!c || id === 'stickBase' || !el) return;
+      const r = el.getBoundingClientRect(); if(r.width < 2 || r.height < 2) return;
+      let dx = 0, dy = 0;
+      if(r.left < 0) dx = -r.left; else if(r.right > innerWidth) dx = innerWidth - r.right;
+      if(r.top < 0) dy = -r.top; else if(r.bottom > innerHeight) dy = innerHeight - r.bottom;
+      if(dx || dy){ c.x = Math.round((c.x||0) + dx); c.y = Math.round((c.y||0) + dy); apply(id); moved = true; }
+    });
+    if(moved) save();
+  };
+  window.__uiRefit();
 })();
 </script>
 </body>
