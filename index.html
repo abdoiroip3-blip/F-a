@@ -4561,6 +4561,8 @@ const _up = new THREE.Vector3();
 function getForward(out){ out.copy(AXIS_FWD).applyQuaternion(plane.quat); return out; }
 const input = { pitch:0, yaw:0 };
 const stick = { pitch:0, yaw:0 };
+// مدخلات قياسية للطيار الآلي الخارجي (أي وكيل AI يتحكم بالمتصفح)
+const aiPilotInput = { pitch:0, yaw:0, fire:false };
 const keys = Object.create(null);
 let directCtrl = false; try{ directCtrl = localStorage.getItem('ctrlModeV1') === '1'; }catch(e){}
 function gatherInput(){
@@ -4569,8 +4571,8 @@ function gatherInput(){
   if(keys['ArrowDown'] || keys['KeyS']) p -= 1;
   if(keys['ArrowRight'] || keys['KeyD']) y -= 1;
   if(keys['ArrowLeft'] || keys['KeyA']) y += 1;
-  input.pitch = clamp(p + stick.pitch, -1, 1);
-  input.yaw = clamp(y + stick.yaw, -1, 1);
+  input.pitch = clamp(p + stick.pitch + aiPilotInput.pitch, -1, 1);
+  input.yaw = clamp(y + stick.yaw + aiPilotInput.yaw, -1, 1);
 }
 (function(){
   const b = document.getElementById('btnCtrlMode'), t = document.getElementById('ctrlModeTxt');
@@ -7556,5 +7558,110 @@ loadPeerLib(startPeer);
   window.__uiRefit();
 })();
 </script>
+
+<script>
+/* F35 External AI Pilot API
+   A browser-capable AI can inspect window.F35AI and issue continuous flight commands.
+   Axes: pitch/yaw/roll in [-1,1], throttle in [0,1]. Call control repeatedly (5-20 Hz).
+*/
+(function(){
+  let lastMissile=false, lastFlare=false;
+  const clamp01=v=>Math.max(0,Math.min(1,Number(v)||0));
+  const clampAxis=v=>Math.max(-1,Math.min(1,Number(v)||0));
+  function setThrottle(v){
+    const n=clamp01(v);
+    const min=250/3.6;
+    plane.targetSpeed=min+(MAX_SPEED-min)*n;
+    return Math.round(plane.targetSpeed*3.6);
+  }
+  function getState(){
+    const f=new THREE.Vector3(); getForward(f);
+    const rm=window.mpRemote;
+    const target=rm&&rm.alive?{
+      x:Number(rm.x)||0,y:Number(rm.y)||0,z:Number(rm.z)||0,
+      distance:Math.round(Math.hypot(rm.x-plane.pos.x,rm.y-plane.pos.y,rm.z-plane.pos.z)),
+      alive:true,name:(window.R&&R.name)||'opponent'
+    }:null;
+    return {
+      gameState:state, alive:!!plane.alive, position:{x:plane.pos.x,y:plane.pos.y,z:plane.pos.z},
+      forward:{x:f.x,y:f.y,z:f.z}, speedKmh:Math.round(plane.speed*3.6),
+      targetSpeedKmh:Math.round(plane.targetSpeed*3.6), altitude:Math.round(plane.pos.y),
+      pitchRate:plane.pitchRate, rollRate:plane.rollRate, fuel:typeof fuel==='number'?fuel:null,
+      health:typeof playerHP==='number'?playerHP:null,
+      ammo:{gun:typeof magAmmo==='number'?magAmmo:null,missilesReady:typeof missileReady==='number'?missileReady:null,
+        missilesReserve:typeof missileReserve==='number'?missileReserve:null,flaresReady:typeof flareReady==='number'?flareReady:null},
+      lockReady:typeof lockReady!=='undefined'?!!lockReady:false,
+      autoAim:!!autoAimEnabled, target,
+      warnings:{missileIncoming:!!window._missileIncoming,beingLocked:!!window._beingLocked,
+        leftWingDamaged:typeof wingLeftIntact!=='undefined'?!wingLeftIntact:false,
+        rightWingDamaged:typeof wingRightIntact!=='undefined'?!wingRightIntact:false},
+      controls:{pitch:aiPilotInput.pitch,yaw:aiPilotInput.yaw,fire:aiPilotInput.fire}
+    };
+  }
+  function control(cmd){
+    cmd=cmd||{};
+    if(state!=='playing' || !plane.alive) return {ok:false,reason:'game_not_playing',state:getState()};
+    const pitch=clampAxis(cmd.pitch);
+    const yaw=clampAxis(cmd.yaw!==undefined?cmd.yaw:(cmd.roll!==undefined?cmd.roll:0));
+    aiPilotInput.pitch=pitch; aiPilotInput.yaw=yaw;
+    if(cmd.throttle!==undefined) setThrottle(cmd.throttle);
+    if(cmd.fire!==undefined){ aiPilotInput.fire=!!cmd.fire; firingHeld=aiPilotInput.fire; }
+    if(cmd.missile && !lastMissile) fireMissileAction();
+    if(cmd.flare && !lastFlare) spawnFlares();
+    if(cmd.reload) startReload();
+    if(cmd.autoAim!==undefined && !!cmd.autoAim!==!!autoAimEnabled){
+      autoAimEnabled=!!cmd.autoAim;
+      const aa=document.getElementById('btnAutoAim'); if(aa) aa.classList.toggle('on',autoAimEnabled);
+      const txt=document.getElementById('autoAimTxt'); if(txt) txt.textContent=autoAimEnabled?'تصويب':'مطفأ';
+      if(!autoAimEnabled){autoAim.on=false;resetCrosshair();}
+    }
+    lastMissile=!!cmd.missile; lastFlare=!!cmd.flare;
+    return {ok:true,state:getState()};
+  }
+  function stop(){
+    aiPilotInput.pitch=0; aiPilotInput.yaw=0; aiPilotInput.fire=false;
+    firingHeld=false; lastMissile=false; lastFlare=false;
+    return {ok:true};
+  }
+  function start(){
+    if(state==='playing') return {ok:true,alreadyStarted:true};
+    const b=document.getElementById('startBtn'); if(b) b.click();
+    return {ok:true,requested:true};
+  }
+  // Universal browser-agent interface: stable JS API + discoverable protocol metadata.
+  // A safety watchdog neutralizes controls if an agent stops sending commands.
+  let lastCommandAt=0, watchdog=null;
+  const COMMAND_TIMEOUT_MS=3000;
+  function armWatchdog(){
+    lastCommandAt=Date.now();
+    if(watchdog) clearTimeout(watchdog);
+    watchdog=setTimeout(()=>{ if(Date.now()-lastCommandAt>=COMMAND_TIMEOUT_MS) stop(); },COMMAND_TIMEOUT_MS+50);
+  }
+  const rawControl=control;
+  function safeControl(cmd){ const result=rawControl(cmd); if(result&&result.ok) armWatchdog(); return result; }
+  function getCapabilities(){ return {
+    protocol:'f35ai-browser-control',version:'1.1.0',transport:'same-page-javascript',
+    axes:{pitch:{min:-1,max:1,negative:'nose-down',positive:'nose-up'},yaw:{min:-1,max:1,negative:'right',positive:'left'},throttle:{min:0,max:1}},
+    commands:['start','control','stop','getState'],actions:['fire','missile','flare','reload','autoAim'],
+    stateFields:['gameState','alive','position','forward','speedKmh','altitude','fuel','health','ammo','target','warnings'],
+    recommendedRates:{statePollHz:5,controlHz:10},failsafeMs:COMMAND_TIMEOUT_MS,
+    note:'Requires an AI agent with access to this game tab through browser automation or page JavaScript. This API does not connect remote AI services by itself.'
+  }; }
+  window.F35AI={version:'1.1.0',protocol:'f35ai-browser-control',description:'Browser-agent flight control API',
+    getState,getCapabilities,control:safeControl,setThrottle,stop,start,
+    actions:{fire:()=>safeControl({fire:true}),ceaseFire:()=>safeControl({fire:false}),missile:()=>safeControl({missile:true}),flare:()=>safeControl({flare:true}),reload:()=>safeControl({reload:true}),autoAim:on=>safeControl({autoAim:!!on})},
+    help:{discover:'window.F35AI.getCapabilities()',state:'window.F35AI.getState()',start:'window.F35AI.start()',
+      fly:'window.F35AI.control({pitch:-1..1,yaw:-1..1,throttle:0..1}) repeat at 10 Hz',
+      attack:'window.F35AI.control({fire:true}); use fire:false to stop; missile/flare are one-shot actions',
+      example:"window.F35AI.control({pitch:0.2,yaw:-0.3,throttle:0.8,fire:false})"}
+  };
+  // Alias helps agents that normalize object names.
+  window.f35ai=window.F35AI;
+  document.documentElement.dataset.aiControlProtocol='f35ai-browser-control';
+  document.documentElement.dataset.aiControlVersion='1.1.0';
+  window.dispatchEvent(new CustomEvent('f35ai-ready',{detail:{version:window.F35AI.version,protocol:window.F35AI.protocol}}));
+})();
+</script>
+
 </body>
 </html>
