@@ -1019,13 +1019,12 @@
 
 <div class="screen" id="startScreen">
   <h1>✈️ الطائرة المقاتلة F-35</h1>
-  <p class="startTagline">رحلة حرة فوق عالم واقعي<br>حلّق واجمع حزم الوقود العائمة لتبقى في الجو</p>
+  <p>رحلة حرة فوق عالم واقعي<br>حلّق واجمع حزم الوقود العائمة لتبقى في الجو</p>
   <button id="startBtn">ابدأ الطيران</button>
   <p class="hint">
     اسحب يسارًا للطيران · اسحب يمينًا للكاميرا<br>
     👆 إصبعين يمين = تكبير/تصغير · 🔴 نار
   </p>
-  <div id="startExtras"></div>
 </div>
 
 <div class="screen hidden" id="overScreen">
@@ -2242,24 +2241,6 @@ function updateDamageParticles(dt){
       continue;
     }
     d.x += d.vx*dt; d.y += d.vy*dt; d.z += d.vz*dt;
-    /* امنع دخان الرصاص من اختراق هيكل الطائرة */
-    if(d.smokeKind === 'bullet' && plane && plane.alive && plane.pos){
-      const dx = d.x - plane.pos.x, dy = d.y - plane.pos.y, dz = d.z - plane.pos.z;
-      const dist2 = dx*dx + dy*dy + dz*dz;
-      if(dist2 < 42){
-        const dist = Math.sqrt(Math.max(1e-6, dist2));
-        const push = (6.6 - dist) * 1.35;
-        d.x += (dx/dist) * push * dt * 18;
-        d.y += (dy/dist) * push * dt * 18;
-        d.z += (dz/dist) * push * dt * 18;
-        /* ادفعه أيضاً أمام اتجاه الإطلاق */
-        if(d.dirX || d.dirY || d.dirZ){
-          d.x += d.dirX * 3.2 * dt;
-          d.y += d.dirY * 3.2 * dt;
-          d.z += d.dirZ * 3.2 * dt;
-        }
-      }
-    }
     const damp = Math.pow(d.isFire ? 0.25 : (d.smokeKind === 'missile' ? 0.965 : d.smokeKind === 'bullet' ? 0.90 : 0.62), dt);
     d.vx *= damp; d.vz *= damp;
     d.vy *= d.isFire ? Math.pow(0.5, dt) : Math.pow(d.smokeKind === 'missile' ? 0.985 : d.smokeKind === 'bullet' ? 0.92 : 0.82, dt);
@@ -2281,7 +2262,7 @@ function updateDamageParticles(dt){
     } else {
       const missileSmoke = d.smokeKind === 'missile';
       const bulletSmoke = d.smokeKind === 'bullet';
-      sz = d.size * (1 + lifeT*(missileSmoke ? 1.45 : bulletSmoke ? 0.25 : (d.smokeColor ? (d.smokeColor > 0.7 ? 1.9 : 1.25) : 2.2)));
+      sz = d.size * (bulletSmoke ? 1 : (1 + lifeT*(missileSmoke ? 1.45 : (d.smokeColor ? (d.smokeColor > 0.7 ? 1.9 : 1.25) : 2.2))));
       const fadeStart = missileSmoke ? 0.84 : bulletSmoke ? 0.18 : (d.smokeColor ? 0.72 : 0.6);
       const fade = lifeT > fadeStart ? (1 - (lifeT-fadeStart)/(1-fadeStart)) : 1.0;
       const g0 = d.smokeColor != null ? d.smokeColor : (0.10 + lifeT*0.55);
@@ -2955,24 +2936,24 @@ function spawnWeaponSmokeAt(x,y,z,kind,dirX=0,dirY=0,dirZ=0){
   if(damageFree.length === 0) return;
   const idx = damageFree.pop();
   const missile = kind === 'missile';
-  const side = missile ? (0.48 + Math.random()*0.72) : (0.045 + Math.random()*0.055);
-  const up = missile ? (0.35 + Math.random()*0.62) : (0.03 + Math.random()*0.05);
-  const life = missile ? 2.15 + Math.random()*0.75 : 0.42 + Math.random()*0.12;
-  const puff = missile ? (0.58 + Math.random()*0.82) : (0.08 + Math.random()*0.06);
+  const side = missile ? (0.48 + Math.random()*0.72) : (0.10 + Math.random()*0.12);
+  const up = missile ? (0.35 + Math.random()*0.62) : (0.06 + Math.random()*0.10);
+  const life = missile ? 2.15 + Math.random()*0.75 : 0.50;
+  const puff = missile ? (0.58 + Math.random()*0.82) : (0.15 + Math.random()*0.11);
   const sx = (Math.random()-0.5)*side, sy = (Math.random()-0.5)*up;
   const sz = (Math.random()-0.5)*side;
   damageData[idx] = {
     x:x + sx, y:y + sy, z:z + sz,
-    vx: -dirX*(missile?0.72:0.55) + (Math.random()-0.5)*(missile?1.25:0.18),
-    vy: -dirY*(missile?0.72:0.28) + (Math.random()-0.5)*(missile?0.95:0.12),
-    vz: -dirZ*(missile?0.72:0.55) + (Math.random()-0.5)*(missile?1.25:0.18),
+    vx: -dirX*(missile?0.72:1.1) + (Math.random()-0.5)*(missile?1.25:0.42),
+    vy: -dirY*(missile?0.72:0.55) + (Math.random()-0.5)*(missile?0.95:0.30),
+    vz: -dirZ*(missile?0.72:1.1) + (Math.random()-0.5)*(missile?1.25:0.42),
     life, maxLife:life, isFire:false,
     smokeKind: missile ? 'missile' : 'bullet',
     dirX, dirY, dirZ,
     size:puff,
-    smokeColor: missile ? (0.88+Math.random()*0.10) : (0.16+Math.random()*0.12),
+    smokeColor: missile ? (0.88+Math.random()*0.10) : (0.20+Math.random()*0.13),
     phase: Math.random()*Math.PI*2,
-    drift: missile ? 0.42+Math.random()*0.42 : 0.06
+    drift: missile ? 0.42+Math.random()*0.42 : 0.12
   };
 }
 function spawnBullet(){
@@ -3061,32 +3042,34 @@ function playBulletWhiz(dist){
 const PLAYER_MAX_HP = 300;
 let playerHP = PLAYER_MAX_HP;
 /* إصابة واقعية: صندوق موجّه على جسم الطائرة + الأجنحة (مش كرة كبيرة حول المركز) */
-const _hitLocal = new THREE.Vector3();
+const _hitStartLocal = new THREE.Vector3(), _hitEndLocal = new THREE.Vector3();
 const _hitInvQ = new THREE.Quaternion();
-function pointInPlaneBody(lx, ly, lz){
-  // جسم الطائرة (فيوزلاج)
-  if(Math.abs(lx) <= 1.15 && Math.abs(ly) <= 1.25 && lz >= -7.8 && lz <= 7.6) return true;
-  // الأجنحة (رفيعة)
-  if(Math.abs(ly) <= 0.45 && lz >= -2.8 && lz <= 2.2 && Math.abs(lx) <= 5.4 && Math.abs(lx) >= 0.9) return true;
-  // الذيل العمودي
-  if(Math.abs(lx) <= 0.35 && ly >= 0 && ly <= 2.4 && lz >= 4.5 && lz <= 7.2) return true;
-  return false;
+function segmentHitsBox(ax,ay,az,bx,by,bz,minX,maxX,minY,maxY,minZ,maxZ){
+  let tMin = 0, tMax = 1;
+  for(let axis=0; axis<3; axis++){
+    const start = axis===0 ? ax : axis===1 ? ay : az;
+    const delta = axis===0 ? bx-ax : axis===1 ? by-ay : bz-az;
+    const lo = axis===0 ? minX : axis===1 ? minY : minZ;
+    const hi = axis===0 ? maxX : axis===1 ? maxY : maxZ;
+    if(Math.abs(delta) < 1e-9){ if(start < lo || start > hi) return false; continue; }
+    let a = (lo-start)/delta, b = (hi-start)/delta;
+    if(a > b){ const tmp=a; a=b; b=tmp; }
+    tMin = Math.max(tMin,a); tMax = Math.min(tMax,b);
+    if(tMin > tMax) return false;
+  }
+  return true;
 }
 function bulletHitsPlane(ox,oy,oz, bx,by,bz, pos, quat){
   if(!pos || !quat) return false;
   _hitInvQ.copy(quat).invert();
-  // عيّنات على مسار الرصاصة في هذا الإطار
-  for(let s = 0; s <= 12; s++){
-    const t = s / 12;
-    _hitLocal.set(
-      ox + (bx - ox) * t - pos.x,
-      oy + (by - oy) * t - pos.y,
-      oz + (bz - oz) * t - pos.z
-    );
-    _hitLocal.applyQuaternion(_hitInvQ);
-    if(pointInPlaneBody(_hitLocal.x, _hitLocal.y, _hitLocal.z)) return true;
-  }
-  return false;
+  _hitStartLocal.set(ox-pos.x,oy-pos.y,oz-pos.z).applyQuaternion(_hitInvQ);
+  _hitEndLocal.set(bx-pos.x,by-pos.y,bz-pos.z).applyQuaternion(_hitInvQ);
+  const a=_hitStartLocal, b=_hitEndLocal;
+  // اختبار تقاطع المسار كاملاً مع جسم الطائرة والأجنحة والذيل، حتى عند سرعة الرصاصة العالية.
+  return segmentHitsBox(a.x,a.y,a.z,b.x,b.y,b.z,-1.15,1.15,-1.25,1.25,-7.8,7.6) ||
+    segmentHitsBox(a.x,a.y,a.z,b.x,b.y,b.z,-5.4,-0.9,-0.45,0.45,-2.8,2.2) ||
+    segmentHitsBox(a.x,a.y,a.z,b.x,b.y,b.z,0.9,5.4,-0.45,0.45,-2.8,2.2) ||
+    segmentHitsBox(a.x,a.y,a.z,b.x,b.y,b.z,-0.35,0.35,0,2.4,4.5,7.2);
 }
 function damagePlayer(n){
   if(!plane.alive || state !== 'playing') return;
@@ -3195,14 +3178,12 @@ function updateGun(dt){
   let safety = 0;
   while(fireTimer <= 0 && safety < 8 && magAmmo > 0){
     spawnBullet(); playGunshot(); muzzleFlashTimer = 0.04;
-    for(let smokeN=0; smokeN<10; smokeN++){
-      /* نفثات أكثر كثافة أمام الفوهة قليلاً حتى لا تخترق هيكل الطائرة */
-      const back = smokeN*0.10;
-      const fwd = 0.55 + smokeN*0.04;
+    for(let smokeN=0; smokeN<8; smokeN++){
+      const back = smokeN*0.18;
       spawnWeaponSmokeAt(
-        _spawnStart.x + _bulletDir.x*fwd - _bulletDir.x*back*0.15,
-        _spawnStart.y + _bulletDir.y*fwd - _bulletDir.y*back*0.15,
-        _spawnStart.z + _bulletDir.z*fwd - _bulletDir.z*back*0.15,
+        _spawnStart.x-_bulletDir.x*back,
+        _spawnStart.y-_bulletDir.y*back,
+        _spawnStart.z-_bulletDir.z*back,
         'bullet',_bulletDir.x,_bulletDir.y,_bulletDir.z
       );
     }
@@ -5166,7 +5147,7 @@ function crash(reason){
   if(!plane.alive) return;
   plane.alive = false;
   state = 'dead';
-  try{ window.__matchEnd && window.__matchEnd(false, reason); }catch(e){}
+  if(window.__finishMatch) window.__finishMatch(reason);
   cameraShake = 2.5;
   firingHeld = false;
   spawnExplosion(plane.pos.x, plane.pos.y, plane.pos.z, 50, 2.5);
@@ -6021,30 +6002,8 @@ setTimeout(onResize, 300);
   background:rgba(8,18,34,.6); border:1px solid rgba(140,220,255,.5); overflow:hidden; display:none; pointer-events:none; }
 #mpHP i{ display:block; height:100%; width:100%; background:linear-gradient(90deg,#ff5a5a,#ffd24a 50%,#5dff8a); transform-origin:left; }
 #mpFlash{ position:fixed; inset:0; z-index:29; pointer-events:none; opacity:0; background:radial-gradient(ellipse at center, rgba(255,0,0,0) 45%, rgba(255,30,30,.55) 100%); transition:opacity .25s; }
-#mpProfile{ position:fixed; top:calc(env(safe-area-inset-top,0px) + 10px); left:calc(env(safe-area-inset-left,0px) + 10px); z-index:55;
-  width:min(250px,72vw); background:linear-gradient(160deg,rgba(18,40,74,.92),rgba(8,16,32,.9)); border:1px solid rgba(140,200,255,.5);
-  border-radius:16px; padding:10px 12px 10px; gap:8px; box-shadow:0 10px 28px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08);
-  display:flex; flex-direction:column; direction:rtl; }
-body:has(.screen:not(.hidden)) #mpProfile{ display:flex; }
-body:not(:has(#startScreen:not(.hidden))) #mpProfile{ display:none; }
-#startScreen{ gap:12px; padding-top:calc(env(safe-area-inset-top,0px) + 18px); padding-bottom:24px; }
-#startScreen h1{ margin-top:8px; }
-#startScreen #startBtn{ margin-top:4px; margin-bottom:2px; transform:translateY(-10px); }
-#startScreen .startTagline{ margin-bottom:2px; }
-#startScreen .hint{ margin-top:0; transform:translateY(-6px); }
-#startExtras{ width:min(340px,92vw); display:flex; flex-direction:column; align-items:center; gap:10px; margin-top:4px; }
-#startScreen #mpHostBtn{ width:100%; margin:0; padding:12px 20px; font-size:clamp(14px,4.2vw,17px); background:linear-gradient(180deg,#bfe3ff 0%,#3f9cf0 55%,#1f66b8 100%); box-shadow:0 8px 24px rgba(60,150,240,.4); border-radius:50px; }
-#startScreen #mpAIBtn{ width:100%; margin:0; padding:12px 20px; font-size:clamp(14px,4.2vw,17px); background:linear-gradient(180deg,#e4d4ff 0%,#9b6cff 55%,#5b2dbd 100%); box-shadow:0 8px 24px rgba(120,80,220,.4); border-radius:50px; color:#1a0a30; }
-#startScreen #mpFriendsBtn{ width:100%; margin:0; padding:12px 20px; font-size:clamp(14px,4.2vw,17px); background:linear-gradient(180deg,#c8f0d8 0%,#3ecf7a 55%,#1a8f4a 100%); box-shadow:0 8px 24px rgba(40,180,90,.35); border-radius:50px; color:#042016; }
-.histBox{ width:100%; background:rgba(8,18,34,.72); border:1px solid rgba(120,180,255,.28); border-radius:14px; padding:10px; text-align:right; direction:rtl; }
-.histHead{ display:flex; align-items:center; justify-content:space-between; gap:8px; color:#d6eaff; font-size:13px; font-weight:800; margin-bottom:8px; }
-.histClear{ margin:0 !important; padding:5px 10px !important; font-size:11px !important; border-radius:8px !important; background:#8b3a3a !important; color:#fff !important; box-shadow:none !important; }
-.histList{ display:flex; flex-direction:column; gap:6px; max-height:150px; overflow-y:auto; }
-.histRow{ background:rgba(255,255,255,.06); border:1px solid rgba(160,210,255,.18); border-radius:10px; padding:7px 10px; font-size:12px; color:#eaf6ff; line-height:1.55; }
-.histRow b{ color:#ffe08a; }
-.histEmpty{ font-size:12px; color:#6f8fae; text-align:center; padding:8px 4px; }
-#mpProfile{ width:min(250px,72vw); background:linear-gradient(160deg,rgba(18,40,74,.92),rgba(8,16,32,.9)); border:1px solid rgba(140,200,255,.5);
-  border-radius:16px; padding:10px 12px 10px; gap:8px; box-shadow:0 10px 28px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,255,255,.08); }
+#mpProfile{ width:min(320px,88vw); background:linear-gradient(160deg,rgba(18,40,74,.82),rgba(8,16,32,.78)); border:1px solid rgba(140,200,255,.45);
+  border-radius:18px; padding:14px 14px 12px; gap:10px; box-shadow:0 10px 32px rgba(0,0,0,.45), inset 0 1px 0 rgba(255,255,255,.08); }
 #mpProfile .pfTop{ display:flex; align-items:center; gap:12px; direction:rtl; }
 #pfAvatar{ width:54px; height:54px; border-radius:50%; flex:none; display:flex; align-items:center; justify-content:center; font-size:26px; font-weight:800; color:#fff;
   border:2px solid rgba(255,255,255,.65); box-shadow:0 4px 14px rgba(0,0,0,.45); background:linear-gradient(135deg,#3f9cf0,#1f66b8); text-shadow:0 1px 4px rgba(0,0,0,.5); }
@@ -6062,7 +6021,28 @@ body:not(:has(#startScreen:not(.hidden))) #mpProfile{ display:none; }
 .mpRoom button{ margin:0 !important; padding:5px 12px !important; font-size:12px !important; border-radius:8px !important; }
 .mpRoom .del{ background:#8b3a3a !important; box-shadow:none !important; color:#fff; }
 .mpRoomEmpty{ font-size:12px; color:#6f8fae; text-align:center; }
-#aiMenu{ background:radial-gradient(ellipse at 50% 35%,#16335c 0%,#0a1426 62%,#050912 100%) !important; z-index:56; gap:12px; }
+#startScreen{ gap:9px; overflow-y:auto; justify-content:flex-start; padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 18px); }
+#startScreen > :first-child{ margin-top:0; }
+#startScreen > :last-child{ margin-bottom:12px; }
+#startScreen > h1{ margin-top:clamp(196px,28vh,230px); font-size:clamp(26px,8vw,48px); }
+#mpProfile{ position:absolute; top:calc(env(safe-area-inset-top,0px) + 12px); right:12px; z-index:3;
+  width:min(320px,calc(100vw - 24px)); }
+#startScreen #startBtn{ margin-top:2px; transform:translateY(-7px); }
+#mpInviteWrap{ width:min(320px,88vw); padding:8px 10px 10px; border-radius:16px;
+  background:linear-gradient(145deg,rgba(22,52,88,.72),rgba(5,13,27,.78));
+  border:1px solid rgba(130,195,255,.3); box-shadow:0 8px 24px rgba(0,0,0,.25); }
+#mpInviteLabel{ color:#b9dcf7; font-size:12px; margin-bottom:2px; }
+#startScreen #mpHostBtn{ width:100%; margin:0; padding:10px 18px; font-size:clamp(14px,4vw,17px); }
+#mpAIInviteWrap{ width:min(320px,88vw); padding:9px 10px 10px; border-radius:16px;
+  background:linear-gradient(145deg,rgba(54,34,90,.72),rgba(13,9,27,.82));
+  border:1px solid rgba(190,145,255,.38); box-shadow:0 8px 24px rgba(0,0,0,.25); }
+#mpAIInviteLabel{ color:#e0ceff; font-size:12px; margin-bottom:6px; }
+#mpAIName{ padding:7px 9px; font-size:14px; margin-bottom:6px; }
+#startScreen #mpAIInviteBtn{ width:100%; margin:0; padding:9px 14px; font-size:clamp(13px,3.8vw,16px);
+  color:#fff; background:linear-gradient(180deg,#c6a6ff,#8255d6 55%,#5633a1); box-shadow:0 6px 18px rgba(130,85,214,.36); }
+#mpAIInviteHint{ display:block; margin-top:5px; color:#9c89bb; font-size:10px; line-height:1.5; }
+#startScreen #mpFriendsBtn{ width:min(300px,88vw); margin:0; }
+#aiMenu{ background:radial-gradient(ellipse at 50% 35%,#16335c 0%,#0a1426 62%,#050912 100%) !important; z-index:56; gap:12px; overflow-y:auto; }
 #aiLevels{ display:flex; flex-direction:column; gap:10px; width:min(300px,86vw); }
 #aiLevels button{ margin:0 !important; padding:12px 16px !important; font-size:18px !important; display:flex; justify-content:space-between; align-items:center; }
 #aiLevels button small{ font-size:11px; font-weight:500; opacity:.85; }
@@ -6071,14 +6051,19 @@ body:not(:has(#startScreen:not(.hidden))) #mpProfile{ display:none; }
 #aiLevels .lv_hard{ background:linear-gradient(180deg,#ffd0a0,#f08a33 55%,#b85a0a) !important; }
 #aiLevels .lv_insane{ background:linear-gradient(180deg,#ffb0b0,#e8423a 55%,#a01812) !important; color:#fff; }
 #aiMenu #aiBack{ background:linear-gradient(180deg,#e8e8ec,#b0b0b8 55%,#808088) !important; margin-top:4px; }
+.matchHistory{ width:min(340px,88vw); padding:10px; border:1px solid rgba(140,200,255,.28); border-radius:14px;
+  background:rgba(4,12,25,.72); text-align:right; }
+.matchHistoryHead{ display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:7px; }
+.matchHistoryHead strong{ color:#d8edff; font-size:14px; }
+.matchHistoryHead button{ margin:0; padding:5px 9px; border-radius:8px; font-size:11px; color:#fff;
+  background:linear-gradient(180deg,#b65b5b,#762b2b); box-shadow:none; }
+.matchHistoryRows{ display:flex; flex-direction:column; gap:6px; }
+.matchRow{ padding:7px 9px; border-radius:9px; background:rgba(255,255,255,.055); border:1px solid rgba(160,210,255,.12); }
+.matchRow strong{ display:block; color:#ffe08a; font-size:12px; margin-bottom:3px; }
+.matchRow span{ display:block; color:#a9c5dc; font-size:11px; line-height:1.55; }
+.matchHistoryEmpty{ text-align:center; color:#7895ad; font-size:11px; padding:5px; }
+#startScreen .matchHistory{ width:min(420px,90vw); }
 #mpHitMark{ position:fixed; left:50%; top:50%; z-index:30; pointer-events:none; opacity:0; transform:translate(-50%,-50%); font-size:30px; color:#ff4d4d; font-weight:900; text-shadow:0 0 8px #000; transition:opacity .15s; }
-#startScreen:not(.hidden) ~ #mpProfile, body:has(#startScreen:not(.hidden)) #mpProfile { display:flex !important; }
-body:has(#aiMenu:not(.hidden)) #mpProfile, body:has(#mpFriends:not(.hidden)) #mpProfile, body:has(#overScreen:not(.hidden)) #mpProfile { display:none !important; }
-#mpProfile .mpInput{ font-size:13px; padding:6px 8px; }
-#mpProfile #pfStats b{ font-size:14px; }
-#mpProfile #pfStats small{ font-size:9px; }
-#pfAvatar{ width:44px; height:44px; font-size:20px; }
-
 </style>
 <script>
 (function(){
@@ -6093,8 +6078,12 @@ const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function genCode(){ let s=''; for(let i=0;i<6;i++) s+=CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)]; return s; }
 
 /* ═══ الملف الشخصي (محفوظ) ═══ */
-let myName = (LS.get('f35_name')||'').trim().slice(0,14);
+const landingParams = new URLSearchParams(location.search);
+const isAIInvitePage = landingParams.get('aiJoin') === '1';
+const linkedAIName = String(landingParams.get('pilotName') || 'طيار AI').trim().slice(0,14);
+let myName = (isAIInvitePage ? linkedAIName : (LS.get('f35_name')||'')).trim().slice(0,14);
 if(!myName){ myName = 'طيار' + (100+Math.floor(Math.random()*900)); LS.set('f35_name', myName); }
+if(isAIInvitePage) LS.set('f35_name', myName);
 let myCode = (LS.get('f35_code')||'').toUpperCase();
 if(!/^[A-Z0-9]{6}$/.test(myCode)){ myCode = genCode(); LS.set('f35_code', myCode); }
 
@@ -6103,19 +6092,11 @@ const card = document.createElement('div'); card.id = 'mpProfile';
 card.innerHTML = '<div class="pfTop"><div id="pfAvatar">ط</div><div class="pfMain"><div class="mpLbl">👤 الملف الشخصي</div>' +
   '<input id="mpName" class="mpInput" maxlength="14" autocomplete="off" spellcheck="false" placeholder="اسمك"></div></div>' +
   '<div id="mpCodeRow"><span>رمزك</span><b id="mpCode"></b><span id="mpCopy">📋</span></div>' +
-  '<div id="pfStats"><div><b id="pfKills">0</b><small>إسقاط</small></div><div><b id="pfFlights">0</b><small>رحلة</small></div><div><b id="pfBest">0</b><small>أبعد (كم)</small></div></div>' +
+  '<div id="pfStats"><div><b id="pfKills">0</b><small>إسقاط</small></div><div><b id="pfFlights">0</b><small>رحلة</small></div><div><b id="pfBest">0</b><small>أبعد مسافة (كم)</small></div></div>' +
   '<div id="mpNet"></div>';
-document.body.appendChild(card); /* زاوية الشاشة ثابتة */
-const extras = $('startExtras') || startScreen;
-const fbtn = document.createElement('button'); fbtn.id = 'mpFriendsBtn'; fbtn.textContent = '👥 اللعب مع صديق';
-const histAI = document.createElement('div'); histAI.id = 'histAI'; histAI.className = 'histBox';
-histAI.innerHTML = '<div class="histHead"><span>🎯 آخر مباريات الذكاء الاصطناعي</span><button type="button" id="histAIClear" class="histClear">🗑 مسح</button></div><div id="histAIList" class="histList"></div>';
-const histMP = document.createElement('div'); histMP.id = 'histMP'; histMP.className = 'histBox';
-histMP.innerHTML = '<div class="histHead"><span>👥 آخر مباريات الأصدقاء</span><button type="button" id="histMPClear" class="histClear">🗑 مسح</button></div><div id="histMPList" class="histList"></div>';
-extras.appendChild(histAI);
-/* زر رابط الدعوة العالمي يُضاف لاحقاً ثم زر الأصدقاء تحته */
-extras.appendChild(fbtn);
-extras.appendChild(histMP);
+startScreen.insertBefore(card, startBtn);
+const fbtn = document.createElement('button'); fbtn.id = 'mpFriendsBtn'; fbtn.textContent = '👥 اللعب مع الأصدقاء';
+startBtn.after(fbtn);
 startScreen.classList.add('mpReady');
 
 const panel = document.createElement('div'); panel.className = 'screen hidden'; panel.id = 'mpFriends';
@@ -6133,7 +6114,12 @@ const flashEl = document.createElement('div'); flashEl.id = 'mpFlash'; document.
 const hitMarkEl = document.createElement('div'); hitMarkEl.id = 'mpHitMark'; hitMarkEl.textContent = '✕'; document.body.appendChild(hitMarkEl);
 const MY_DMG = 20;
 let lastMyHit = 0, hitFlashT = null, hitMarkT = null, myKills = 0;
-window.mpAddKill = function(){ myKills++; const e = document.getElementById('uiKills'); if(e) e.textContent = String(myKills); };
+let matchRun = null;
+window.mpAddKill = function(){
+  myKills++;
+  if(matchRun && matchRun.type === 'friend') matchRun.kills++;
+  const e = document.getElementById('uiKills'); if(e) e.textContent = String(myKills);
+};
 window.mpOnDamaged = function(hp){
   hpEl.firstChild.style.transform = 'scaleX(' + Math.max(0, hp/PLAYER_MAX_HP) + ')';
   if(hp < 100){ flashEl.style.opacity = 1; clearTimeout(hitFlashT); hitFlashT = setTimeout(() => { flashEl.style.opacity = 0; }, 160); }
@@ -6463,7 +6449,10 @@ function startPeer(){
   }
   setNet('🟡 جاري الاتصال بالشبكة…');
   peer = new Peer('f35jet-' + myCode, { debug:0 });
-  peer.on('open', () => { peerOpen = true; setNet('🟢 متصل — صديقك يقدر يلاقيك'); });
+  peer.on('open', () => {
+    peerOpen = true; setNet('🟢 متصل — صديقك يقدر يلاقيك');
+    if(window.__aiInviteReady) window.__aiInviteReady();
+  });
   peer.on('connection', onConn);
   peer.on('disconnected', () => { peerOpen = false; setNet('🟡 إعادة الاتصال…'); try{ peer.reconnect(); }catch(e){} });
   peer.on('error', err => {
@@ -6528,6 +6517,7 @@ function onClose(conn){
   if(mp.hostPending && mp.hostPending.conn === conn) failHost('انقطع الاتصال');
   if(conn === mp.conn){
     const oldName = R.name || 'الصديق';
+    if(matchRun && matchRun.type === 'friend') window.__finishMatch('disconnect');
     mp.conn = null; R.has = false; R.alive = false; R.t = 0; resetRemoteBuf();
     window.mpRemote.alive = false;
     clearRemoteCombatState();
@@ -6545,11 +6535,12 @@ function handleInvite(conn, d){
   if(norm(d.to && d.to.name) !== norm(myName)){ conn.send({ t:'reject', r:'name' }); return; }
   if(mp.conn && mp.conn !== conn){ const old = mp.conn; mp.conn = null; try{ old.close(); }catch(e){} }
   mp.conn = conn; R.name = String(from.name || 'صديق').slice(0,14); R.has = false; R.alive = false; resetRemoteBuf();
+  if(matchRun) window.__finishMatch('leave');
+  ai.on = false; window._aiMode = false;
   /* أرسلني جنب صديقي (50م على يمينه) بنفس الاتجاه والارتفاع */
   mp.spawn = { x: s.x + Math.cos(s.yaw)*50, z: s.z - Math.sin(s.yaw)*50, h: s.h, yaw: s.yaw };
   conn.send({ t:'accept', name: myName });
   try{ saveRoom(R.name, (from.code || String(conn.peer || '').replace(/^f35jet-/, ''))); }catch(e){}
-  try{ window.__matchStart && window.__matchStart('mp', R.name); }catch(e){}
   enterGame();
   toast('👥 انضممت لـ ' + R.name);
   appendChat('', 'انضممت لـ ' + R.name, false, true);
@@ -6560,9 +6551,10 @@ function handleAccept(conn, d){
   clearTimeout(h.timer);
   mp.hostPending = null; mp.conn = conn;
   R.name = String(d.name || h.name).slice(0,14); R.has = false; R.alive = false; resetRemoteBuf();
+  if(matchRun) window.__finishMatch('leave');
+  ai.on = false; window._aiMode = false;
   mp.spawn = h.spawn;
   try{ saveRoom(R.name, String(conn.peer || '').replace(/^f35jet-/, '')); }catch(e){}
-  try{ window.__matchStart && window.__matchStart('mp', R.name); }catch(e){}
   enterGame();
   toast('👥 ' + R.name + ' معك في اللعب');
   appendChat('', R.name + ' معك في اللعب', false, true);
@@ -6620,6 +6612,10 @@ function enterGame(){
   startScreen.classList.add('hidden');
   resetGame();
   state = 'playing';
+  if(window.__beginMatch){
+    const isAI = !!window._aiMode;
+    window.__beginMatch(isAI ? 'ai' : 'friend', isAI && ai.lv ? ai.lv.name : R.name);
+  }
   updateNightVisionButton();
   if(typeof updateZoomSliderVisibility === 'function') updateZoomSliderVisibility();
 }
@@ -6697,46 +6693,47 @@ const ipPid = ip => 'f35ip-' + ip.split('.').map(n => +n).join('-');
 /* ═══ رابط دعوة عالمي مجاني عبر PeerJS ═══
    الرمز هو Peer ID حقيقي؛ لا نعرض عنوان IP خاصاً أو وهمياً. */
 const hst = document.createElement('style');
-hst.textContent = '';
+hst.textContent = '#startScreen #mpHostBtn{ margin-top:0; padding:11px 30px; font-size:clamp(14px,4.2vw,18px); background:linear-gradient(180deg,#bfe3ff 0%,#3f9cf0 55%,#1f66b8 100%); box-shadow:0 8px 24px rgba(60,150,240,.4); }';
 document.head.appendChild(hst);
 const hbtn = document.createElement('button');
 hbtn.id = 'mpHostBtn';
 hbtn.textContent = '🔗 نسخ رابط دعوة عالمي';
-/* رابط عالمي فوق زر اللعب مع صديق */
-if(fbtn.parentNode) fbtn.parentNode.insertBefore(hbtn, fbtn);
-else extras.insertBefore(hbtn, fbtn);
-function makeInviteLink(extra){
+const inviteWrap = document.createElement('div');
+inviteWrap.id = 'mpInviteWrap';
+inviteWrap.innerHTML = '<div id="mpInviteLabel">🌐 رابط اللعب العالمي</div>';
+inviteWrap.appendChild(hbtn);
+fbtn.before(inviteWrap);
+const aiInviteWrap = document.createElement('div');
+aiInviteWrap.id = 'mpAIInviteWrap';
+aiInviteWrap.innerHTML = '<div id="mpAIInviteLabel">🤖 رابط دخول لاعب AI</div>' +
+  '<input id="mpAIName" class="mpInput" maxlength="14" autocomplete="off" spellcheck="false" placeholder="اسم لاعب AI">' +
+  '<button type="button" id="mpAIInviteBtn">🤖 نسخ رابط دخول AI</button>' +
+  '<small id="mpAIInviteHint">عند فتحه من رابط اللعبة المنشورة، يُملأ الاسم وينضم تلقائياً.</small>';
+fbtn.before(aiInviteWrap);
+const aiNameInput = $('mpAIName');
+aiNameInput.value = (LS.get('f35_aiGuestName') || 'طيار AI').slice(0,14);
+aiNameInput.addEventListener('input', () => LS.set('f35_aiGuestName', aiNameInput.value.trim().slice(0,14)));
+function makeInviteLink(){
   if(location.protocol === 'file:'){
-    toast('⚠️ ارفع ملف اللعبة إلى استضافة HTTPS مجانية أولاً (مثل GitHub Pages)، ثم انسخ رابط الدعوة');
+    toast('⚠️ ارفع ملف اللعبة إلى استضافة HTTPS مجانية أولاً، ثم انسخ رابط الدعوة');
     return '';
   }
   const u = new URL(location.href);
-  /* أزل باراميترات قديمة حتى لا تتراكم */
-  ['join','name','agent','auto','as'].forEach(k => u.searchParams.delete(k));
+  u.searchParams.delete('aiJoin');
+  u.searchParams.delete('pilotName');
   u.searchParams.set('join', myCode);
   u.searchParams.set('name', myName);
-  if(extra && typeof extra === 'object'){
-    Object.keys(extra).forEach(k => {
-      if(extra[k] != null && extra[k] !== '') u.searchParams.set(k, String(extra[k]));
-    });
-  }
   return u.toString();
 }
-function copyTextFallback(txt){
-  const a = document.createElement('textarea'); a.value = txt;
-  a.style.cssText='position:fixed;opacity:0'; document.body.appendChild(a); a.select();
-  try{ document.execCommand('copy'); }catch(e){}
-  a.remove();
-}
-async function copyText(txt){
-  try{
-    if(navigator.clipboard && navigator.clipboard.writeText){
-      await navigator.clipboard.writeText(txt);
-      return true;
-    }
-  }catch(e){}
-  copyTextFallback(txt);
-  return true;
+function makeAIInviteLink(){
+  const link = makeInviteLink();
+  if(!link) return '';
+  const guestName = String(aiNameInput.value || 'طيار AI').trim().slice(0,14) || 'طيار AI';
+  LS.set('f35_aiGuestName', guestName);
+  const u = new URL(link);
+  u.searchParams.set('aiJoin', '1');
+  u.searchParams.set('pilotName', guestName);
+  return u.toString();
 }
 async function shareInvite(){
   const link = makeInviteLink();
@@ -6744,73 +6741,46 @@ async function shareInvite(){
   try{
     if(navigator.share){
       await navigator.share({ title:'دعوة للعب F-35', text:'ادخل معي لعبة F-35 بهذا الرابط:', url:link });
-    }else{
-      await copyText(link);
+    }else if(navigator.clipboard && navigator.clipboard.writeText){
+      await navigator.clipboard.writeText(link);
       toast('✅ تم نسخ رابط الدعوة — أرسله لصديقك');
+    }else{
+      const a = document.createElement('textarea'); a.value = link;
+      a.style.cssText='position:fixed;opacity:0'; document.body.appendChild(a); a.select();
+      document.execCommand('copy'); a.remove(); toast('✅ تم نسخ رابط الدعوة');
     }
   }catch(e){
     if(e && e.name !== 'AbortError') toast('تعذر مشاركة الرابط؛ حاول نسخه مرة أخرى');
   }
 }
 hbtn.addEventListener('click', shareInvite);
-
-/* ═══ رابط دعوة خاص بنماذج الذكاء الاصطناعي (وكلاء المتصفح / GitHub) ═══ */
-const aiBtn = document.createElement('button');
-aiBtn.id = 'mpAIBtn';
-aiBtn.type = 'button';
-aiBtn.textContent = '🤖 رابط دعوة للـ AI';
-if(hbtn.parentNode) hbtn.parentNode.insertBefore(aiBtn, fbtn);
-else if(fbtn.parentNode) fbtn.parentNode.insertBefore(aiBtn, fbtn);
-else extras.appendChild(aiBtn);
-
-function makeAIInviteBundle(){
-  const link = makeInviteLink({ agent:'1', auto:'1', as:'AI' });
-  if(!link) return null;
-  const msg =
-    '🎮 دعوة للعب معي طائرة F-35 (متعدد اللاعبين)\n' +
-    '\n' +
-    'المطلوب منك كوكيل AI:\n' +
-    '1) افتح الرابط التالي في المتصفح (يفضّل من مشروع GitHub Pages المنشور عليه اللعبة):\n' +
-    link + '\n' +
-    '\n' +
-    '2) اسم المضيف الذي يجب الانضمام إليه بالضبط: ' + myName + '\n' +
-    '3) رمز الغرفة: ' + myCode + '\n' +
-    '4) بعد فتح الرابط ستحاول اللعبة الانضمام تلقائياً (agent=1&auto=1).\n' +
-    '   إذا ظهرت شاشة «اللعب مع الأصدقاء» اضغط زر «ابدأ».\n' +
-    '5) ابقَ في الصفحة ولا تغلقها حتى يبدأ الطيران.\n' +
-    '\n' +
-    'ملاحظات تقنية:\n' +
-    '- الاتصال PeerJS مباشر عبر المعرف: f35jet-' + myCode + '\n' +
-    '- يجب أن يبقى المضيف فاتحاً لنفس صفحة اللعبة ومتصلاً بالإنترنت.\n' +
-    '- لا تغيّر اسم المضيف في النموذج؛ الاسم المعتمد هو: ' + myName;
-  return { link: link, text: msg };
-}
-async function shareAIInvite(){
-  const pack = makeAIInviteBundle();
-  if(!pack) return;
-  try{
-    await copyText(pack.text);
-    toast('✅ تم نسخ رسالة دعوة الـ AI — الصقها للنموذج');
-  }catch(e){
-    toast('تعذر النسخ — انسخ الرابط يدوياً');
-  }
-  try{
-    console.log('[F35 AI Invite]\n' + pack.text);
-  }catch(e){}
-}
-aiBtn.addEventListener('click', shareAIInvite);
+document.getElementById('mpAIInviteBtn').addEventListener('click', () => {
+  const link = makeAIInviteLink();
+  if(!link) return;
+  const copied = () => toast('✅ تم نسخ رابط AI باسم ' + (aiNameInput.value.trim() || 'طيار AI'));
+  const fallback = () => {
+    const a = document.createElement('textarea'); a.value = link;
+    a.style.cssText='position:fixed;opacity:0'; document.body.appendChild(a); a.select();
+    try{ document.execCommand('copy'); copied(); }catch(e){ toast('تعذر نسخ الرابط تلقائياً'); }
+    a.remove();
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(copied, fallback);
+  else fallback();
+});
 
 /* فتح شاشة الاتصال تلقائياً عند دخول اللاعب من رابط دعوة */
-const inviteParams = new URLSearchParams(location.search);
+const inviteParams = landingParams;
 const incomingCode = (inviteParams.get('join') || '').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const incomingName = (inviteParams.get('name') || '').slice(0,14);
-const agentMode = inviteParams.get('agent') === '1' || inviteParams.get('auto') === '1';
-const guestAs = (inviteParams.get('as') || '').trim().slice(0,14);
-if(guestAs && /^[A-Z0-9]{6}$/.test(incomingCode) && incomingCode !== myCode){
-  myName = guestAs;
-  try{ LS.set('f35_name', myName); }catch(e){}
-  try{ if(nameIn) nameIn.value = myName; paintAvatar(); }catch(e){}
-}
+const incomingAIInvite = inviteParams.get('aiJoin') === '1';
+let aiJoinStarted = false;
+window.__aiInviteReady = function(){
+  if(!incomingAIInvite || aiJoinStarted || !peerOpen || mp.conn || mp.hostPending) return;
+  if(!/^[A-Z0-9]{6}$/.test(incomingCode) || incomingCode === myCode) return;
+  aiJoinStarted = true;
+  setMsg('🤖 جاري انضمام ' + myName + ' تلقائياً…', 'ok');
+  startConnect(incomingName || 'صاحب الدعوة', 'f35jet-' + incomingCode);
+};
 if(/^[A-Z0-9]{6}$/.test(incomingCode) && incomingCode !== myCode){
   fNameIn.value = incomingName || 'صديق';
   fLinkIn.value = location.href;
@@ -6818,29 +6788,9 @@ if(/^[A-Z0-9]{6}$/.test(incomingCode) && incomingCode !== myCode){
   LS.set('f35_flink', fLinkIn.value);
   setTimeout(() => {
     panel.classList.remove('hidden');
-    setMsg(agentMode ? '🤖 وضع وكيل AI — جاري الانضمام التلقائي…' : 'وصلت عبر رابط دعوة. اضغط «ابدأ» للانضمام.', agentMode ? 'ok' : 'ok');
-  }, 700);
-  if(agentMode){
-    /* انضمام تلقائي بعد جاهزية PeerJS */
-    (function autoJoinAgent(){
-      let tries = 0;
-      const tick = () => {
-        tries++;
-        if(mp.conn && mp.conn.open) return;
-        if(mp.hostPending) return;
-        if(peer && peerOpen){
-          try{
-            startConnect(incomingName || 'صديق', 'f35jet-' + incomingCode);
-            setMsg('🤖 تم إرسال طلب الانضمام للمضيف…', 'ok');
-            return;
-          }catch(e){}
-        }
-        if(tries < 40) setTimeout(tick, 500);
-        else setMsg('⏳ الشبكة لم تجهز — اضغط «ابدأ» يدوياً', 'err');
-      };
-      setTimeout(tick, 1200);
-    })();
-  }
+    setMsg(incomingAIInvite ? ('🤖 رابط AI جاهز باسم ' + myName + ' — جارٍ الاتصال.') : 'وصلت عبر رابط دعوة. اضغط «ابدأ» للانضمام.', 'ok');
+    if(incomingAIInvite) window.__aiInviteReady();
+  }, 900);
 }
 
 /* أجنحة نسخة الصديق: نربطها بنفس مواقعها في الطائرة الأصلية */
@@ -7047,7 +6997,7 @@ function aiOnSend(d){
 }
 function aiDamage(n){ if(!ai.alive) return; ai.hp -= n; if(ai.hp <= 0) aiKill(); }
 window.__aiRawHp = () => (ai.on && ai.alive) ? Math.max(0, ai.hp) : null;
-function aiKill(){ if(!ai.alive) return; ai.alive = false; ai.respawnT = 6; ai.firing = false; bs.rew -= 3; }
+function aiKill(){ if(!ai.alive) return; ai.alive = false; ai.respawnT = 6; ai.firing = false; if(window.__recordAiKill) window.__recordAiKill(); bs.rew -= 3; }
 function aiSpawn(){
   const L = ai.lv, a = Math.random()*Math.PI*2, d = 2600 + Math.random()*900, lim = WORLD_HALF - 2500;
   ai.pos.set(clamp(plane.pos.x + Math.cos(a)*d, -lim, lim), 0, clamp(plane.pos.z + Math.sin(a)*d, -lim, lim));
@@ -7195,12 +7145,12 @@ function aiTick(dt){
 }
 function startAI(key){
   const lv = AI_LEVELS[key]; if(!lv) return;
+  if(matchRun) window.__finishMatch('leave');
   LS.set('f35_aiLv', key); brain.h.games++; brainSave(); bs.started = false; bs.rew = 0;
   ai.lv = lv; ai.on = true; ai.alive = false; ai.respawnT = 1.5; ai.wings = 0; ai.firing = false;
   window._aiMode = true; window.aiDmg = lv.dmg;
   if(mp.conn && mp.conn !== fakeConn){ try{ mp.conn.close(); }catch(e){} }
   mp.conn = fakeConn; R.name = 'العدو'; R.has = false; R.alive = false; resetRemoteBuf();
-  try{ window.__matchStart && window.__matchStart('ai', lv.name); }catch(e){}
   enterGame();
   toast('🎯 المستوى: ' + lv.name + ' — قاتل طائرة الذكاء الاصطناعي' + (brain.h.games > 1 ? ' · 🧠 العدو يتذكّر أسلوبك' : ''));
 }
@@ -7212,12 +7162,90 @@ aiMenu.innerHTML = '<h2>🎯 اختر مستوى الصعوبة</h2><p style="ma
   '<button type="button" class="lv_insane" data-lv="insane"><span>🔴 مستحيل</span><small>أسرع وأدق وأشرس</small></button></div>' +
   '<button type="button" id="aiBack">رجوع</button>';
 document.body.appendChild(aiMenu);
+const aiHistoryPanel = document.createElement('section');
+aiHistoryPanel.className = 'matchHistory';
+aiHistoryPanel.innerHTML = '<div class="matchHistoryHead"><strong>🛩️ آخر مباريات AI</strong><button type="button" id="clearAiHistory">مسح النتائج</button></div><div class="matchHistoryRows" id="aiHistoryRows"></div>';
+const friendHistoryPanel = document.createElement('section');
+friendHistoryPanel.className = 'matchHistory';
+friendHistoryPanel.innerHTML = '<div class="matchHistoryHead"><strong>👥 مباريات الأصدقاء</strong><button type="button" id="clearFriendHistory">مسح النتائج</button></div><div class="matchHistoryRows" id="friendHistoryRows"></div>';
+const startHint = startScreen.querySelector('.hint');
+if(startHint) startHint.before(aiHistoryPanel, friendHistoryPanel);
+else startScreen.append(aiHistoryPanel, friendHistoryPanel);
+const MATCH_KEYS = { ai:'f35MatchHistoryAIv1', friend:'f35MatchHistoryFriendV1' };
+function readMatchHistory(type){
+  try{
+    const value = JSON.parse(LS.get(MATCH_KEYS[type]) || '[]');
+    return Array.isArray(value) ? value.slice(0,8) : [];
+  }catch(e){ return []; }
+}
+function formatMatchDuration(ms){
+  const total = Math.max(0, Math.floor((ms || 0)/1000));
+  const min = Math.floor(total/60), sec = total%60;
+  return (min < 10 ? '0' : '') + min + ':' + (sec < 10 ? '0' : '') + sec;
+}
+function renderMatchHistory(type){
+  const box = document.getElementById(type === 'ai' ? 'aiHistoryRows' : 'friendHistoryRows');
+  if(!box) return;
+  const rows = readMatchHistory(type);
+  box.innerHTML = '';
+  if(!rows.length){
+    const empty = document.createElement('div'); empty.className = 'matchHistoryEmpty';
+    empty.textContent = 'لا توجد نتائج محفوظة بعد';
+    box.appendChild(empty);
+    return;
+  }
+  rows.forEach(r => {
+    const row = document.createElement('div'); row.className = 'matchRow';
+    const title = document.createElement('strong');
+    title.textContent = type === 'ai' ? ('AI · ' + (r.opponent || 'مباراة')) : ('ضد ' + (r.opponent || 'صديق'));
+    const score = document.createElement('span');
+    score.textContent = 'إسقاطاتك: ' + (Number(r.kills) || 0) + ' · ' + (r.result || 'انتهت المباراة');
+    const time = document.createElement('span');
+    let date = '';
+    try{ date = new Date(r.at).toLocaleString('ar', { month:'short', day:'numeric', hour:'2-digit', minute:'2-digit' }); }catch(e){}
+    time.textContent = 'المدة: ' + formatMatchDuration(r.duration) + (date ? ' · ' + date : '');
+    row.append(title, score, time); box.appendChild(row);
+  });
+}
+function clearMatchHistory(type){
+  if(!confirm('هل تريد حذف نتائج ' + (type === 'ai' ? 'مباريات AI' : 'مباريات الأصدقاء') + '؟')) return;
+  LS.set(MATCH_KEYS[type], '[]');
+  renderMatchHistory(type);
+}
+window.__beginMatch = function(type, opponent){
+  if(matchRun) window.__finishMatch('leave');
+  matchRun = { type:type, opponent:String(opponent || (type === 'ai' ? 'AI' : 'صديق')).slice(0,24), startedAt:Date.now(), kills:0 };
+  myKills = 0;
+  const killsEl = document.getElementById('uiKills'); if(killsEl) killsEl.textContent = '0';
+};
+window.__recordAiKill = function(){ if(matchRun && matchRun.type === 'ai') matchRun.kills++; };
+window.__finishMatch = function(reason){
+  if(!matchRun) return;
+  const run = matchRun; matchRun = null;
+  const labels = { shot:'أُسقطت من الخصم', collision:'اصطدام بالطائرة الأخرى', surrender:'استسلام',
+    fuel:'نفد الوقود', ocean:'خرجت عن الخريطة', ground:'ارتطام بالأرض', tree:'اصطدام بشجرة',
+    altitude:'تجاوز الارتفاع', wingLoss:'فقدان الجناحين', wall:'اصطدام بجدار', wingTimer:'انفجار الطائرة',
+    disconnect:'انقطع الاتصال', leave:'أنهيت الجولة' };
+  const record = { opponent:run.opponent, kills:run.kills, result:labels[reason] || 'انتهت المباراة',
+    duration:Math.max(0, Date.now()-run.startedAt), at:Date.now() };
+  const rows = readMatchHistory(run.type);
+  rows.unshift(record);
+  LS.set(MATCH_KEYS[run.type], JSON.stringify(rows.slice(0,8)));
+  renderMatchHistory(run.type);
+};
+renderMatchHistory('ai'); renderMatchHistory('friend');
+document.getElementById('clearAiHistory').addEventListener('click', () => clearMatchHistory('ai'));
+document.getElementById('clearFriendHistory').addEventListener('click', () => clearMatchHistory('friend'));
 ['pointerdown','keydown','keyup'].forEach(t => aiMenu.addEventListener(t, e => e.stopPropagation()));
 startScreen.addEventListener('click', e => {
   if(e.target && e.target.closest && e.target.closest('#startBtn')){ e.stopImmediatePropagation(); e.stopPropagation(); e.preventDefault(); aiMenu.classList.remove('hidden'); }
 }, true);
 aiMenu.querySelectorAll('[data-lv]').forEach(b => b.addEventListener('click', () => { aiMenu.classList.add('hidden'); startAI(b.getAttribute('data-lv')); }));
 $('aiBack').addEventListener('click', () => aiMenu.classList.add('hidden'));
+document.getElementById('retryBtn').addEventListener('click', () => {
+  if(ai.on) window.__beginMatch('ai', ai.lv ? ai.lv.name : 'AI');
+  else if(mp.conn && mp.conn !== fakeConn) window.__beginMatch('friend', R.name);
+});
 const origRender = renderer.render;
 renderer.render = function(s, c){ try{ mpFrame(); }catch(e){} return origRender.call(renderer, s, c); };
 
@@ -7284,54 +7312,6 @@ loadPeerLib(startPeer);
 </script>
 
 <script>
-
-/* ═══ سجل المباريات: AI + الأصدقاء ═══ */
-(function(){
-  const AI_KEY = 'f35HistAI', MP_KEY = 'f35HistMP';
-  const load = k => { try{ const a = JSON.parse(localStorage.getItem(k)||'[]'); return Array.isArray(a)?a:[]; }catch(e){ return []; } };
-  const save = (k,a) => { try{ localStorage.setItem(k, JSON.stringify(a.slice(0,12))); }catch(e){} };
-  let cur = null;
-  function fmtSec(s){ s = Math.max(0, Math.round(s||0)); const m = Math.floor(s/60), r = s%60; return m + ':' + String(r).padStart(2,'0'); }
-  function fmtAgo(ts){ const d = Date.now()-ts; if(d<6e4) return 'الآن'; if(d<36e5) return Math.floor(d/6e4)+' د'; if(d<864e5) return Math.floor(d/36e5)+' س'; return Math.floor(d/864e5)+' ي'; }
-  function render(kind){
-    const listId = kind==='ai' ? 'histAIList' : 'histMPList';
-    const box = document.getElementById(listId); if(!box) return;
-    const rows = load(kind==='ai'?AI_KEY:MP_KEY);
-    if(!rows.length){ box.innerHTML = '<div class="histEmpty">لا توجد مباريات بعد</div>'; return; }
-    box.innerHTML = rows.map(r => {
-      const res = r.win ? '🏆 فوز' : (r.result||'💥 خسارة');
-      const vs = r.vs ? (' ضد <b>'+r.vs+'</b>') : '';
-      const kills = (r.kills!=null) ? (' · إسقاط: <b>'+r.kills+'</b>') : '';
-      return '<div class="histRow">'+res+vs+'<br><span style="opacity:.85">⏱ '+fmtSec(r.sec)+' · '+fmtAgo(r.ts)+'</span>'+kills+'</div>';
-    }).join('');
-  }
-  window.__matchStart = function(mode, vs){
-    cur = { mode: mode==='mp'?'mp':'ai', vs: String(vs||'').slice(0,20), t0: performance.now(), kills: 0 };
-  };
-  window.__matchKill = function(){ if(cur) cur.kills = (cur.kills||0)+1; };
-  window.__matchEnd = function(win, reason){
-    if(!cur) return;
-    const sec = (performance.now() - cur.t0)/1000;
-    if(sec < 3){ cur = null; return; } /* تجاهل الجلسات القصيرة جداً */
-    const row = { ts: Date.now(), sec: sec, kills: cur.kills|0, win: !!win, vs: cur.vs, result: win ? 'فوز' : (reason==='surrender'?'استسلام':'خسارة') };
-    const key = cur.mode==='mp' ? MP_KEY : AI_KEY;
-    const arr = load(key); arr.unshift(row); save(key, arr); cur = null;
-    render('ai'); render('mp');
-  };
-  function clearHist(kind){
-    try{ localStorage.removeItem(kind==='ai'?AI_KEY:MP_KEY); }catch(e){}
-    render(kind);
-  }
-  function bind(){
-    const a = document.getElementById('histAIClear'), m = document.getElementById('histMPClear');
-    if(a) a.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); clearHist('ai'); });
-    if(m) m.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); clearHist('mp'); });
-    render('ai'); render('mp');
-  }
-  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bind); else bind();
-  setTimeout(bind, 0);
-})();
-
 (function(){
   /* ═══ نظام الحفظ المحلي ═══ */
   const KEY = 'f35SaveV1';
@@ -7355,7 +7335,7 @@ loadPeerLib(startPeer);
   };
   paint();
   const ok = window.mpAddKill;
-  window.mpAddKill = function(){ S.stats.kills++; save(); paint(); try{ window.__matchKill && window.__matchKill(); }catch(e){} return ok && ok.apply(this, arguments); };
+  window.mpAddKill = function(){ S.stats.kills++; save(); paint(); return ok && ok.apply(this, arguments); };
   const orr = window.resetGame;
   window.resetGame = function(){ S.stats.flights++; save(); paint(); return orr.apply(this, arguments); };
   let tick = 0;
