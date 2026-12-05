@@ -6872,21 +6872,28 @@ document.getElementById('githubHelpClose').addEventListener('click', () => { git
 githubHelpModal.addEventListener('click', e => { if(e.target === githubHelpModal) githubHelpModal.hidden = true; });
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && githubHelpModal) githubHelpModal.hidden = true; });
 
-/* فتح شاشة الاتصال تلقائياً عند دخول اللاعب من رابط دعوة */
+/* رابط الدعوة العالمي: لا يفتح نافذة الأصدقاء ولا يدخل المباراة تلقائياً.
+   نحفظ اسم المضيف والرابط فقط؛ وعندما يضغط اللاعب بنفسه «اللعب مع الأصدقاء»
+   يجد الحقول جاهزة، ثم يضغط «ابدأ» للاتصال. */
 const inviteParams = new URLSearchParams(location.search);
 const incomingCode = (inviteParams.get('join') || '').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const incomingName = (inviteParams.get('name') || '').slice(0,14);
 if(/^[A-Z0-9]{6}$/.test(incomingCode) && incomingCode !== myCode){
-  fNameIn.value = incomingName || 'صديق';
-  fLinkIn.value = location.href;
-  LS.set('f35_fname', fNameIn.value);
-  LS.set('f35_flink', fLinkIn.value);
+  const savedHostName = incomingName || 'صديق';
+  const savedInviteLink = location.href;
+  LS.set('f35_fname', savedHostName);
+  LS.set('f35_flink', savedInviteLink);
+  // دعوات AI تبقى على سلوكها الخاص؛ الدعوات العادية لا تفتح أي نافذة تلقائياً.
   const isAiInvite = inviteParams.get('ai') === '1' && !!assignedAgentName;
-  if(isAiInvite) window._pendingAiJoin = { hostName:fNameIn.value, code:incomingCode, agentName:assignedAgentName };
-  setTimeout(() => {
-    panel.classList.remove('hidden');
-    setMsg(isAiInvite ? ('🤖 رابط AI جاهز — اسمك داخل المباراة: ' + assignedAgentName + ' · جارٍ الاتصال بالمضيف تلقائياً') : 'وصلت عبر رابط دعوة. اضغط «ابدأ» للانضمام.', 'ok');
-  }, 900);
+  if(isAiInvite){
+    fNameIn.value = savedHostName;
+    fLinkIn.value = savedInviteLink;
+    window._pendingAiJoin = { hostName:savedHostName, code:incomingCode, agentName:assignedAgentName };
+    setTimeout(() => {
+      panel.classList.remove('hidden');
+      setMsg('🤖 رابط AI جاهز — اسمك داخل المباراة: ' + assignedAgentName + ' · جارٍ الاتصال بالمضيف تلقائياً', 'ok');
+    }, 900);
+  }
 }
 
 /* أجنحة نسخة الصديق: نربطها بنفس مواقعها في الطائرة الأصلية */
