@@ -3214,9 +3214,10 @@ function updateAmmoHUD(){
   const msl = document.getElementById('ammoMsl');
   const gun = document.getElementById('ammoGun');
   const flr = document.getElementById('ammoFlare');
-  if(msl) msl.textContent = '🚀 ' + missileReady + '/' + missileReserve;
+  const infiniteAIAmmo = !!window._aiInfiniteAmmo && !!window._aiMode;
+  if(msl) msl.textContent = infiniteAIAmmo ? '🚀 ∞' : ('🚀 ' + missileReady + '/' + missileReserve);
   if(gun) gun.textContent = reloading ? '🔄 تعبئة...' : ('🔫 \u202D' + magAmmo + '/∞\u202C');
-  if(flr) flr.textContent = '✨ ' + flareReady + '/' + flareReserve;
+  if(flr) flr.textContent = infiniteAIAmmo ? '✨ ∞' : ('✨ ' + flareReady + '/' + flareReserve);
 }
 
 
@@ -5164,11 +5165,13 @@ function crash(reason){
   if(!plane.alive) return;
   plane.alive = false;
   state = 'dead';
-  if(window.__f35FinishMatch) window.__f35FinishMatch(reason || 'انتهت الجولة');
+  // لا تسمح لأي خطأ في نظام اللعب الجماعي بإيقاف تسلسل التحطم.
+  try{ if(window.__f35FinishMatch) window.__f35FinishMatch(reason || 'انتهت الجولة'); }
+  catch(finishErr){ console.warn('F-35 match-finish hook failed:', finishErr); }
   cameraShake = 2.5;
   firingHeld = false;
-  spawnExplosion(plane.pos.x, plane.pos.y, plane.pos.z, 50, 2.5);
-  playExplosionSound();
+  try{ spawnExplosion(plane.pos.x, plane.pos.y, plane.pos.z, 50, 2.5); }catch(explosionErr){ console.warn('F-35 explosion failed:', explosionErr); }
+  try{ playExplosionSound(); }catch(soundErr){ console.warn('F-35 explosion sound failed:', soundErr); }
   plane.crashQuat.copy(plane.quat);
   planeGroup.visible = false;
   clearBullets();
@@ -5229,12 +5232,8 @@ function updateUI(dt){
   uiSpeed.textContent = Math.round(plane.speed*3.6);
   uiAlt.textContent   = Math.round(Math.max(0, alt));
   const sb = document.getElementById('btnSurrender');
-  // يظهر زر الاستسلام فقط بعد فقدان الجناحين معًا، كما كان مقصودًا
-  if(sb){
-    const canSurrender = state === 'playing' && plane.alive && !wingLeftIntact && !wingRightIntact;
-    sb.disabled = !canSurrender;
-    sb.classList.toggle('show', canSurrender);
-  }
+  // كما في السكربت الأصلي: يظهر بعد فقدان الجناحين معًا.
+  if(sb) sb.classList.toggle('show', state === 'playing' && plane.alive && !wingLeftIntact && !wingRightIntact);
 }
 (function(){
   const aa = document.getElementById('btnAutoAim'), sb = document.getElementById('btnSurrender');
@@ -5245,28 +5244,13 @@ function updateUI(dt){
     document.getElementById('autoAimTxt').textContent = autoAimEnabled ? 'تصويب' : 'مطفأ';
     if(!autoAimEnabled){ autoAim.on = false; resetCrosshair(); }
   });
-  if(sb){
-    let surrenderHandled = false;
-    const surrenderNow = function(e){
-      if(e){ e.preventDefault(); e.stopPropagation(); }
-      // لا يستجيب إلا بعد تدمير الجناحين، ويتحقق من الحالة لحظة الضغط
-      if(state !== 'playing' || !plane.alive || wingLeftIntact || wingRightIntact || surrenderHandled) return;
-      surrenderHandled = true;
-      sb.disabled = true;
-      sb.classList.remove('show');
-      crash('surrender');
-    };
-    // pointerup يلتقط اللمس والماوس بشكل موحد، مع منع التكرار
-    sb.addEventListener('pointerup', surrenderNow);
-    sb.addEventListener('click', function(e){
-      // احتياط للأجهزة/المتصفحات التي لا ترسل pointerup، أو للتفعيل بلوحة المفاتيح
-      if(e.detail === 0) surrenderNow(e);
-      else { e.preventDefault(); e.stopPropagation(); }
-    });
-    sb.addEventListener('keydown', function(e){
-      if(e.key === 'Enter' || e.key === ' '){ surrenderNow(e); }
-    });
-  }
+  // استعادة طريقة السكربت الأول: تنفيذ الاستسلام مباشرة عند بداية اللمس/النقر.
+  if(sb) sb.addEventListener('pointerdown', function(e){
+    e.preventDefault(); e.stopPropagation();
+    if(state !== 'playing' || !plane.alive) return;
+    sb.classList.remove('show');
+    crash('surrender');
+  });
 })();
 
 const stickZone = document.getElementById('stickZone');
@@ -6761,6 +6745,11 @@ $('mpBack').addEventListener('click', () => {
 function startConnect(fn, pid){
   if(!peer || !peerOpen) return setMsg('غير متصل بالشبكة — انتظر قليلاً وأعد المحاولة', 'err');
   if(mp.hostPending) return;
+  window._aiMode = false; window._aiInfiniteAmmo = false;
+  missileReady = 1; missileReserve = MISSILE_RESERVE_MAX;
+  flareReady = 1; flareReserve = FLARE_RESERVE_MAX;
+  missileReloading = false; flareReloading = false;
+  updateAmmoHUD();
   LS.set('f35_fname', fn);
   try{ initAudio(); if(audioCtx && audioCtx.state === 'suspended') audioCtx.resume(); }catch(e){}
   goBtn.disabled = ipGoBtn.disabled = true; setMsg('⏳ جاري الاتصال بـ ' + fn + ' …', 'ok');
@@ -7252,6 +7241,15 @@ function aiTick(dt){
 }
 function startAI(key){
   const lv = AI_LEVELS[key]; if(!lv) return;
+  /* ذخيرة لا نهائية للاعب فقط في وضع AI على صعب ومستحيل */
+  window._aiMode = true;
+  window._aiInfiniteAmmo = (key === 'hard' || key === 'insane');
+  missileReady = 1; flareReady = 1;
+  missileReserve = window._aiInfiniteAmmo ? Infinity : MISSILE_RESERVE_MAX;
+  flareReserve = window._aiInfiniteAmmo ? Infinity : FLARE_RESERVE_MAX;
+  missileReloading = false; missileReloadT = 0;
+  flareReloading = false; flareReloadT = 0;
+  updateAmmoHUD();
   LS.set('f35_aiLv', key); brain.h.games++; brainSave(); bs.started = false; bs.rew = 0;
   ai.lv = lv; ai.on = true; ai.alive = false; ai.respawnT = 1.5; ai.wings = 0; ai.firing = false;
   window._aiMode = true; window.aiDmg = lv.dmg;
@@ -7624,14 +7622,32 @@ loadPeerLib(startPeer);
     plane.targetSpeed=min+(MAX_SPEED-min)*n;
     return Math.round(plane.targetSpeed*3.6);
   }
+  function getTarget(){
+    const rm=window.mpRemote;
+    if(!rm || !rm.alive) return null;
+    const dx=(Number(rm.x)||0)-plane.pos.x, dy=(Number(rm.y)||0)-plane.pos.y, dz=(Number(rm.z)||0)-plane.pos.z;
+    const distance=Math.hypot(dx,dy,dz)||1;
+    return {x:Number(rm.x)||0,y:Number(rm.y)||0,z:Number(rm.z)||0,dx,dy,dz,distance:Math.round(distance),
+      direction:{x:dx/distance,y:dy/distance,z:dz/distance},alive:true,name:(window.R&&R.name)||'opponent'};
+  }
+  function getWeapons(){
+    const inf=!!window._aiInfiniteAmmo && !!window._aiMode;
+    return {gun:{magazine:magAmmo,reloading:!!reloading},missile:{ready:missileReady,reserve:inf?'infinite':missileReserve,
+      cooldown:Math.max(0,missileCooldown),lockReady:!!lockReady},flare:{ready:flareReady,reserve:inf?'infinite':flareReserve,
+      cooldown:Math.max(0,flareCooldown)},infiniteAIAmmo:inf};
+  }
+  function getThreats(){
+    let nearest=null, best=Infinity;
+    for(let i=0;i<missileData.length;i++){
+      const m=missileData[i]; if(!m || m.own) continue;
+      const d=Math.hypot(m.px-plane.pos.x,m.py-plane.pos.y,m.pz-plane.pos.z);
+      if(d<best){best=d;nearest={distance:Math.round(d),position:{x:m.px,y:m.py,z:m.pz},life:m.life};}
+    }
+    return {missileIncoming:!!window._missileIncoming,beingLocked:!!window._beingLocked,nearestMissile:nearest};
+  }
   function getState(){
     const f=new THREE.Vector3(); getForward(f);
-    const rm=window.mpRemote;
-    const target=rm&&rm.alive?{
-      x:Number(rm.x)||0,y:Number(rm.y)||0,z:Number(rm.z)||0,
-      distance:Math.round(Math.hypot(rm.x-plane.pos.x,rm.y-plane.pos.y,rm.z-plane.pos.z)),
-      alive:true,name:(window.R&&R.name)||'opponent'
-    }:null;
+    const target=getTarget();
     return {
       gameState:state, alive:!!plane.alive, position:{x:plane.pos.x,y:plane.pos.y,z:plane.pos.z},
       forward:{x:f.x,y:f.y,z:f.z}, speedKmh:Math.round(plane.speed*3.6),
@@ -7639,9 +7655,11 @@ loadPeerLib(startPeer);
       pitchRate:plane.pitchRate, rollRate:plane.rollRate, fuel:typeof fuel==='number'?fuel:null,
       health:typeof playerHP==='number'?playerHP:null,
       ammo:{gun:typeof magAmmo==='number'?magAmmo:null,missilesReady:typeof missileReady==='number'?missileReady:null,
-        missilesReserve:typeof missileReserve==='number'?missileReserve:null,flaresReady:typeof flareReady==='number'?flareReady:null},
+        missilesReserve:window._aiInfiniteAmmo&&window._aiMode?'infinite':(typeof missileReserve==='number'?missileReserve:null),
+        flaresReady:typeof flareReady==='number'?flareReady:null,
+        flaresReserve:window._aiInfiniteAmmo&&window._aiMode?'infinite':(typeof flareReserve==='number'?flareReserve:null)},
       lockReady:typeof lockReady!=='undefined'?!!lockReady:false,
-      autoAim:!!autoAimEnabled, target,
+      autoAim:!!autoAimEnabled, target, weapons:getWeapons(), threats:getThreats(),
       warnings:{missileIncoming:!!window._missileIncoming,beingLocked:!!window._beingLocked,
         leftWingDamaged:typeof wingLeftIntact!=='undefined'?!wingLeftIntact:false,
         rightWingDamaged:typeof wingRightIntact!=='undefined'?!wingRightIntact:false},
@@ -7673,6 +7691,22 @@ loadPeerLib(startPeer);
     firingHeld=false; lastMissile=false; lastFlare=false;
     return {ok:true};
   }
+  function setControls(cmd){ return safeControl(cmd||{}); }
+  function turnTowardTarget(throttle){
+    const t=getTarget(); if(!t) return {ok:false,reason:'no_live_target',state:getState()};
+    const f=new THREE.Vector3(); getForward(f);
+    const desiredYaw=Math.atan2(-t.direction.x,-t.direction.z);
+    const currentYaw=Math.atan2(-f.x,-f.z);
+    let diff=desiredYaw-currentYaw; while(diff>Math.PI) diff-=Math.PI*2; while(diff< -Math.PI) diff+=Math.PI*2;
+    return safeControl({yaw:clampAxis(diff*1.8),pitch:clampAxis(t.direction.y*1.5),throttle:throttle===undefined?0.85:throttle});
+  }
+  function evade(){
+    const t=getThreats();
+    if(!t.missileIncoming && !t.nearestMissile && !t.beingLocked) return {ok:true,evading:false,state:getState()};
+    spawnFlares();
+    const side=(Math.random()<0.5?-1:1);
+    return safeControl({yaw:side,pitch:0.65,throttle:1,flare:false});
+  }
   function start(){
     if(state==='playing') return {ok:true,alreadyStarted:true};
     const b=document.getElementById('startBtn'); if(b) b.click();
@@ -7690,25 +7724,28 @@ loadPeerLib(startPeer);
   const rawControl=control;
   function safeControl(cmd){ const result=rawControl(cmd); if(result&&result.ok) armWatchdog(); return result; }
   function getCapabilities(){ return {
-    protocol:'f35ai-browser-control',version:'1.1.0',transport:'same-page-javascript',
+    protocol:'f35ai-browser-control',version:'1.2.0',transport:'same-page-javascript',
     axes:{pitch:{min:-1,max:1,negative:'nose-down',positive:'nose-up'},yaw:{min:-1,max:1,negative:'right',positive:'left'},throttle:{min:0,max:1}},
-    commands:['start','control','stop','getState'],actions:['fire','missile','flare','reload','autoAim'],
-    stateFields:['gameState','alive','position','forward','speedKmh','altitude','fuel','health','ammo','target','warnings'],
+    commands:['start','control','setControls','setThrottle','stop','getState','getTarget','getWeapons','getThreats','turnTowardTarget','evade'],
+    actions:['fire','ceaseFire','missile','flare','reload','autoAim','evade'],
+    stateFields:['gameState','alive','position','forward','speedKmh','altitude','fuel','health','ammo','target','weapons','threats','warnings'],
     recommendedRates:{statePollHz:5,controlHz:10},failsafeMs:COMMAND_TIMEOUT_MS,
-    note:'Requires an AI agent with access to this game tab through browser automation or page JavaScript. This API does not connect remote AI services by itself.'
+    note:'Designed for an AI agent controlling the invited AI player in this browser tab. It provides live opponent, weapon and threat state; it does not independently connect a remote model.'
   }; }
-  window.F35AI={version:'1.1.0',protocol:'f35ai-browser-control',description:'Browser-agent flight control API',
-    getState,getCapabilities,control:safeControl,setThrottle,stop,start,
-    actions:{fire:()=>safeControl({fire:true}),ceaseFire:()=>safeControl({fire:false}),missile:()=>safeControl({missile:true}),flare:()=>safeControl({flare:true}),reload:()=>safeControl({reload:true}),autoAim:on=>safeControl({autoAim:!!on})},
-    help:{discover:'window.F35AI.getCapabilities()',state:'window.F35AI.getState()',start:'window.F35AI.start()',
-      fly:'window.F35AI.control({pitch:-1..1,yaw:-1..1,throttle:0..1}) repeat at 10 Hz',
-      attack:'window.F35AI.control({fire:true}); use fire:false to stop; missile/flare are one-shot actions',
+  window.F35AI={version:'1.2.0',protocol:'f35ai-browser-control',description:'Advanced browser-agent flight and combat tools',
+    getState,getCapabilities,getTarget,getWeapons,getThreats,control:safeControl,setControls,setThrottle,turnTowardTarget,evade,stop,start,
+    actions:{fire:()=>safeControl({fire:true}),ceaseFire:()=>safeControl({fire:false}),missile:()=>safeControl({missile:true}),flare:()=>safeControl({flare:true}),reload:()=>safeControl({reload:true}),autoAim:on=>safeControl({autoAim:!!on}),evade},
+    help:{discover:'window.F35AI.getCapabilities()',state:'window.F35AI.getState()',target:'window.F35AI.getTarget()',weapons:'window.F35AI.getWeapons()',threats:'window.F35AI.getThreats()',
+      start:'window.F35AI.start()',fly:'window.F35AI.control({pitch:-1..1,yaw:-1..1,throttle:0..1}) repeat at 10 Hz',
+      attack:'window.F35AI.control({fire:true}); use fire:false to stop; call window.F35AI.actions.missile() or .flare()',
+      evade:'window.F35AI.evade() deploys flares and performs an evasive turn when a threat is detected',
+      aim:'window.F35AI.turnTowardTarget()',
       example:"window.F35AI.control({pitch:0.2,yaw:-0.3,throttle:0.8,fire:false})"}
   };
   // Alias helps agents that normalize object names.
   window.f35ai=window.F35AI;
   document.documentElement.dataset.aiControlProtocol='f35ai-browser-control';
-  document.documentElement.dataset.aiControlVersion='1.1.0';
+  document.documentElement.dataset.aiControlVersion='1.2.0';
   window.dispatchEvent(new CustomEvent('f35ai-ready',{detail:{version:window.F35AI.version,protocol:window.F35AI.protocol}}));
 })();
 </script>
