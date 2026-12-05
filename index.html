@@ -6306,6 +6306,7 @@ function setMsg(t, cls){ msgEl.textContent = t; msgEl.className = cls || ''; }
 function readInviteLink(raw){
   const value = String(raw || '').trim();
   if(!value) return null;
+  // يقبل رابط الدعوة العالمي الكامل، أو رمزاً مختصراً عند الحاجة.
   try{
     const u = new URL(value);
     const code = (u.searchParams.get('join') || '').toUpperCase().replace(/[^A-Z0-9]/g,'');
@@ -6316,6 +6317,17 @@ function readInviteLink(raw){
   if(/^[A-Z0-9]{6}$/.test(code)) return { code, name:'' };
   return null;
 }
+// عند لصق الرابط نستخرج اسم المضيف تلقائياً، لكن لا يبدأ الاتصال إلا بزر «ابدأ».
+fLinkIn.addEventListener('input', () => {
+  const invite = readInviteLink(fLinkIn.value);
+  if(invite && invite.name && !fNameIn.value.trim()) fNameIn.value = invite.name;
+});
+fLinkIn.addEventListener('paste', () => {
+  setTimeout(() => {
+    const invite = readInviteLink(fLinkIn.value);
+    if(invite && invite.name && !fNameIn.value.trim()) fNameIn.value = invite.name;
+  }, 0);
+});
 
 /* ═══ حالة اللعب الجماعي ═══ */
 const mp = { conn:null, hostPending:null, spawn:null, lastSend:0 };
@@ -6760,12 +6772,13 @@ function startConnect(fn, pid){
   conn.on('open', () => conn.send({ t:'invite', from:{ name:myName, code:myCode }, to:{ name:fn }, spawn:sp }));
 }
 goBtn.addEventListener('click', () => {
-  const fn = fNameIn.value.trim().slice(0,14);
   const invite = readInviteLink(fLinkIn.value);
-  if(!fn) return setMsg('اكتب اسم الصديق', 'err');
-  if(!invite) return setMsg('الصق رابط دعوة صحيحاً أرسله لك صديقك', 'err');
+  if(!invite) return setMsg('الصق رابط الدعوة العالمي الصحيح الذي أرسله لك صديقك', 'err');
   const fc = invite.code;
   if(fc === myCode) return setMsg('هذا رابطك أنت!', 'err');
+  const fn = (fNameIn.value.trim() || invite.name || 'صديق').slice(0,14);
+  fNameIn.value = fn;
+  LS.set('f35_fname', fn);
   LS.set('f35_flink', fLinkIn.value.trim());
   startConnect(fn, 'f35jet-' + fc);
 });
@@ -6780,11 +6793,9 @@ hbtn.id = 'mpHostBtn';
 hbtn.textContent = '🔗 نسخ رابط دعوة عالمي';
 startBtn.after(hbtn); // الرابط في سطر مستقل، وزر اللعب مع صديق تحته مباشرةً
 function makeInviteLink(){
-  if(location.protocol === 'file:'){
-    toast('⚠️ ارفع ملف اللعبة إلى استضافة HTTPS مجانية أولاً، ثم انسخ رابط الدعوة');
-    return '';
-  }
-  const u = new URL(location.href);
+  // استخدم عنوان اللعبة المنشور دائماً، حتى لو شُغّلت النسخة محلياً.
+  // بذلك لا يتم إنشاء روابط localhost أو file:// غير القابلة للمشاركة.
+  const u = new URL('https://abdoiroip3-blip.github.io/F-a/');
   u.searchParams.set('join', myCode);
   u.searchParams.set('name', myName);
   return u.toString();
@@ -6872,20 +6883,18 @@ document.getElementById('githubHelpClose').addEventListener('click', () => { git
 githubHelpModal.addEventListener('click', e => { if(e.target === githubHelpModal) githubHelpModal.hidden = true; });
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && githubHelpModal) githubHelpModal.hidden = true; });
 
-/* رابط الدعوة العالمي: لا يفتح نافذة الأصدقاء ولا يدخل المباراة تلقائياً.
-   نحفظ اسم المضيف والرابط فقط؛ وعندما يضغط اللاعب بنفسه «اللعب مع الأصدقاء»
-   يجد الحقول جاهزة، ثم يضغط «ابدأ» للاتصال. */
+/* رابط الدعوة العالمي: يفتح القائمة الرئيسية فقط.
+   لا نملأ خانات الصديق ولا نحفظ بيانات الدعوة تلقائياً؛ اللاعب يكتب الاسم
+   ويلصق/يدخل رابط الدعوة بنفسه داخل شاشة «اللعب مع الأصدقاء»، ثم يضغط «ابدأ».
+   دعوات AI المخصصة تحتفظ بسلوكها المنفصل. */
 const inviteParams = new URLSearchParams(location.search);
 const incomingCode = (inviteParams.get('join') || '').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const incomingName = (inviteParams.get('name') || '').slice(0,14);
 if(/^[A-Z0-9]{6}$/.test(incomingCode) && incomingCode !== myCode){
-  const savedHostName = incomingName || 'صديق';
-  const savedInviteLink = location.href;
-  LS.set('f35_fname', savedHostName);
-  LS.set('f35_flink', savedInviteLink);
-  // دعوات AI تبقى على سلوكها الخاص؛ الدعوات العادية لا تفتح أي نافذة تلقائياً.
   const isAiInvite = inviteParams.get('ai') === '1' && !!assignedAgentName;
   if(isAiInvite){
+    const savedHostName = incomingName || 'صديق';
+    const savedInviteLink = location.href;
     fNameIn.value = savedHostName;
     fLinkIn.value = savedInviteLink;
     window._pendingAiJoin = { hostName:savedHostName, code:incomingCode, agentName:assignedAgentName };
@@ -6893,6 +6902,12 @@ if(/^[A-Z0-9]{6}$/.test(incomingCode) && incomingCode !== myCode){
       panel.classList.remove('hidden');
       setMsg('🤖 رابط AI جاهز — اسمك داخل المباراة: ' + assignedAgentName + ' · جارٍ الاتصال بالمضيف تلقائياً', 'ok');
     }, 900);
+  } else {
+    // امسح أي بيانات دعوة سابقة حتى لا تظهر تلقائياً في الخانات.
+    LS.set('f35_fname', '');
+    LS.set('f35_flink', '');
+    fNameIn.value = '';
+    fLinkIn.value = '';
   }
 }
 
