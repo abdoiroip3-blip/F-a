@@ -7116,16 +7116,15 @@ const hbtn = document.createElement('button');
 hbtn.id = 'mpHostBtn';
 hbtn.textContent = '🔗 نسخ رابط الدعوة العالمي';
 startBtn.after(hbtn); // رمز مستقل للنسخ؛ لا يفتح أي رابط
+// عنوان GitHub Pages الثابت: يمكن إنشاء الدعوة حتى عند فتح نسخة محلية أو معاينة أخرى.
+const GLOBAL_GAME_URL = 'https://abdoiroip3-blip.github.io/F-a/';
+
 async function shareInvite(){
   const code = String(myCode || '').toUpperCase();
   const playerName = String(myName || nameIn.value || 'طيار').trim().slice(0,14);
   if(!/^[A-Z0-9]{6}$/.test(code)){ toast('⚠️ رمز الدعوة غير جاهز؛ انتظر اتصال الشبكة'); return; }
-  if(location.protocol !== 'https:' || !location.hostname || location.hostname === 'localhost'){
-    toast('⚠️ افتح اللعبة من رابطها المنشور على الإنترنت أولاً؛ بعدها انسخ رابط الدعوة');
-    return;
-  }
   if(!peerOpen){ toast('⏳ انتظر حتى تظهر حالة «متصل» ثم انسخ رابط الدعوة'); return; }
-  const u = new URL(location.pathname, location.origin);
+  const u = new URL(GLOBAL_GAME_URL);
   u.search = ''; u.hash = '';
   u.searchParams.set('join', code);
   u.searchParams.set('name', playerName);
@@ -7157,21 +7156,17 @@ const aiInviteStyle = document.createElement('style');
 aiInviteStyle.textContent = '#startScreen #mpAiInviteBtn{margin:8px auto 0;width:min(290px,86vw);padding:11px 20px;border:1px solid rgba(176,140,255,.55);border-radius:14px;background:linear-gradient(180deg,#b9a0ff,#6942bd 65%,#452b86);color:#fff;font-weight:800;box-shadow:0 7px 22px rgba(117,77,210,.35)}';
 document.head.appendChild(aiInviteStyle);
 async function shareAiInvite(){
-  // لا تنشئ أبداً رابط content:// أو file:// أو localhost.
-  // عند فتح اللعبة من GitHub Pages سيصبح الرابط عاماً تلقائياً.
-  if(location.protocol !== 'https:' || !location.hostname || location.hostname === 'localhost'){
-    toast('⚠️ افتح اللعبة من رابط GitHub Pages الذي يبدأ بـ https:// ثم أنشئ دعوة AI');
-    return;
-  }
+  const code = String(myCode || '').toUpperCase();
+  if(!/^[A-Z0-9]{6}$/.test(code)){ toast('⚠️ رمز الدعوة غير جاهز؛ انتظر اتصال الشبكة'); return; }
+  if(!peerOpen){ toast('⏳ انتظر حتى تظهر حالة «متصل» ثم أنشئ دعوة AI'); return; }
   const suggested = 'AI-' + (100 + Math.floor(Math.random()*900));
   const chosen = window.prompt('اكتب الاسم الذي سيظهر به نموذج AI داخل المباراة (حتى 14 حرفاً):', suggested);
   if(chosen === null) return;
   const agentName = String(chosen).trim().slice(0,14);
   if(!agentName){ toast('اكتب اسماً صالحاً لنموذج AI'); return; }
 
-  // نبني الرابط من عنوان الصفحة المنشورة فقط، مع حذف أي معاملات قديمة.
-  // مثال GitHub Pages: https://USERNAME.github.io/REPOSITORY/
-  const u = new URL(location.pathname, location.origin);
+  // نبني الرابط من عنوان GitHub Pages الثابت، وليس من الصفحة المفتوحة حالياً.
+  const u = new URL(GLOBAL_GAME_URL);
   u.search = '';
   u.hash = '';
   u.searchParams.set('join', myCode);
