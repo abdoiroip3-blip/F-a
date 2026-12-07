@@ -6469,7 +6469,7 @@ const panel = document.createElement('div'); panel.className = 'screen hidden'; 
 panel.innerHTML = '<h2>👥 اللعب مع الأصدقاء</h2>' +
   '<input id="mpFName" class="mpInput" maxlength="14" autocomplete="off" spellcheck="false" placeholder="اسم الصديق">' +
   '<div id=\"mpLinkTools\"><input id=\"mpFLink\" class=\"mpInput\" type=\"text\" inputmode=\"text\" autocomplete=\"off\" spellcheck=\"false\" placeholder=\"أدخل رمز الدعوة العالمي (6 أحرف)\"><button type=\"button\" id=\"mpSelectAll\">تحديد الكل</button><button type=\"button\" id=\"mpPaste\">لصق</button></div>' +
-  '<div style="font-size:12px;color:#9fc7e8;text-align:center;line-height:1.7">الصق رمز الدعوة العالمي الذي أرسله لك؛ سيظهر اسم صاحب الرمز تلقائياً.</div>' +
+  '<div style="font-size:12px;color:#9fc7e8;text-align:center;line-height:1.7">الصق رابط الدعوة أو الرمز الذي أرسله لك صاحب اللعبة، ثم اضغط «ابدأ» للانضمام. لا تحتاج إلى حساب GitHub.</div>' +
   '<div id="mpMsg"></div>' +
   '<div id="mpRoomsTitle">🗂️ الغرف المحفوظة</div><div id="mpRooms"></div>' +
   '<div id="mpBtns"><button id="mpGo">ابدأ</button><button id="mpBack">رجوع</button></div>';
@@ -6479,7 +6479,7 @@ const hpEl = document.createElement('div'); hpEl.id = 'mpHP'; hpEl.innerHTML = '
 const flashEl = document.createElement('div'); flashEl.id = 'mpFlash'; document.body.appendChild(flashEl);
 const hitMarkEl = document.createElement('div'); hitMarkEl.id = 'mpHitMark'; hitMarkEl.textContent = '✕'; document.body.appendChild(hitMarkEl);
 const MY_DMG = 20;
-let lastMyHit = 0, hitFlashT = null, hitMarkT = null, myKills = 0;
+let lastMyHit = 0, lastEnemyHit = 0, hitFlashT = null, hitMarkT = null, myKills = 0;
 window.mpAddKill = function(){ myKills++; const e = document.getElementById('uiKills'); if(e) e.textContent = String(myKills); };
 window.mpOnDamaged = function(hp){
   hpEl.firstChild.style.transform = 'scaleX(' + Math.max(0, hp/PLAYER_MAX_HP) + ')';
@@ -6523,6 +6523,7 @@ window.updateDmgNums = function(dt){
   }
 };
 window.mpOnMyHit = function(dmg, hx, hy, hz){
+  lastEnemyHit = performance.now();
   const _d = (typeof dmg === 'number') ? dmg : MY_DMG;
   if(typeof dmg === 'number') showDmgNum(hx, hy, hz, _d, false);
   lastMyHit = performance.now();
@@ -6536,6 +6537,7 @@ window.mpForceRemoteWings = function(kind){
   try{ mWL.forEach(o => { o.visible = !(R.wings & 1); }); mWR.forEach(o => { o.visible = !(R.wings & 2); }); }catch(e){}
 };
 window.mpSendMissileHit = function(kind){
+  lastEnemyHit = performance.now();
   const c = mp.conn;
   if(c && c.open){
     try{ c.send({ t:'mw', k: kind || 'b' }); }catch(e){}
@@ -6543,6 +6545,7 @@ window.mpSendMissileHit = function(kind){
   }
 };
 window.mpSendMissileKill = function(){
+  lastEnemyHit = performance.now();
   const c = mp.conn;
   if(c && c.open){
     try{ c.send({ t:'mk' }); }catch(e){}
@@ -6843,9 +6846,12 @@ function startPeer(){
   peer = new Peer('f35jet-' + myCode, { debug:0 });
   peer.on('open', () => {
     peerOpen = true; setNet('🟢 متصل — صديقك يقدر يلاقيك');
-    if(window._pendingAiJoin){
-      const pending = window._pendingAiJoin; window._pendingAiJoin = null;
-      setTimeout(() => startConnect(pending.hostName, 'f35jet-' + pending.code), 250);
+    // الدعوات العادية لا تتصل تلقائياً؛ اللاعب يلصق الرابط ويضغط زر الانضمام بنفسه.
+    // نُبقي سلوك دعوات AI كما كان.
+    const pending = window._pendingAiJoin;
+    if(pending){
+      window._pendingAiJoin = null;
+      setTimeout(() => startConnect(pending.hostName || 'صديق', 'f35jet-' + pending.code), 350);
     }
   });
   peer.on('connection', onConn);
@@ -6935,7 +6941,6 @@ function handleInvite(conn, d){
   if(!s || !okNum(s.x) || !okNum(s.z) || !okNum(s.h) || !okNum(s.yaw)){ conn.send({ t:'reject', r:'bad' }); return; }
   if(conn._viaIP && state === 'menu'){ conn.send({ t:'reject', r:'idle' }); return; }
   if(mp.conn && mp.conn.open && mp.conn.peer !== conn.peer){ conn.send({ t:'reject', r:'busy' }); return; }
-  if(norm(d.to && d.to.name) !== norm(myName)){ conn.send({ t:'reject', r:'name' }); return; }
   if(mp.conn && mp.conn !== conn){ const old = mp.conn; mp.conn = null; try{ old.close(); }catch(e){} }
   mp.conn = conn; R.name = String(from.name || 'صديق').slice(0,14); R.has = false; R.alive = false; resetRemoteBuf();
   /* إذا كان المضيف داخل مباراة، أبقه في مكانه وأرسل للضيف نقطة ظهور بجانبه */
@@ -6971,7 +6976,7 @@ function handleAccept(conn, d){
 function handleReject(conn, d){
   const h = mp.hostPending;
   if(!h || h.conn !== conn) return;
-  failHost(d.r === 'name' ? 'الاسم لا يطابق هذا الرمز' : d.r === 'busy' ? 'الصديق يلعب مع لاعب آخر' : d.r === 'idle' ? 'المضيف ليس في اللعب الآن — اطلب منه يبدأ اللعب' : 'تعذر الدخول');
+  failHost(d.r === 'busy' ? 'الصديق يلعب مع لاعب آخر' : d.r === 'idle' ? 'المضيف ليس في اللعب الآن — اطلب منه يبدأ اللعب' : 'تعذر الدخول؛ تحقق من رمز الدعوة وحالة المضيف');
 }
 function failHost(msg){
   const h = mp.hostPending; if(!h) return;
@@ -7000,8 +7005,9 @@ function handleState(d){
   else if(R.alive && !a){
     spawnExplosion(model.position.x, model.position.y, model.position.z, 50, 2.5);
     try{ playExplosionSound(); }catch(e){}
-    if(now - lastMyHit < 2500){ try{ window.mpAddKill(); }catch(e){} }
-    toast((now - lastMyHit < 2500 ? '🎯 أسقطت ' : '💥 تحطمت طائرة ') + R.name);
+    const creditedKill = now - lastEnemyHit < 8000;
+    if(creditedKill){ try{ window.mpAddKill(); }catch(e){} }
+    toast((creditedKill ? '🎯 أسقطت ' : '💥 تحطمت طائرة ') + R.name);
     R.buf.length = 0; R.buf.push({ ts:ts, x:p[0], y:p[1], z:p[2], qx:q[0], qy:q[1], qz:q[2], qw:q[3] });
   } else if(!R.alive && a){ R.snap = true; R.buf.length = 0; R.buf.push({ ts:ts, x:p[0], y:p[1], z:p[2], qx:q[0], qy:q[1], qz:q[2], qw:q[3] }); }
   R.alive = a;
@@ -7085,7 +7091,7 @@ function startConnect(fn, pid){
   goBtn.disabled = ipGoBtn.disabled = true; setMsg('⏳ جاري الاتصال بـ ' + fn + ' …', 'ok');
   const sp = (function(){ mp.spawn = null; const s = origFind(); return { x:s.x, z:s.z, h:s.h, yaw:Math.random()*Math.PI*2 }; })();
   const conn = peer.connect(pid, { reliable:false, serialization:'json' });   /* غير مرتبة: لا انتظار لحزمة ضائعة = لا تقطيع */
-  mp.hostPending = { conn:conn, spawn:sp, name:fn, timer:setTimeout(() => failHost('انتهى الوقت — تأكد أن صديقك فاتح اللعبة'), 15000) };
+  mp.hostPending = { conn:conn, spawn:sp, name:fn, timer:setTimeout(() => failHost('انتهى وقت الاتصال — تأكد أن صاحب الدعوة فاتح اللعبة ومتصل بالإنترنت وأن الرابط صحيح'), 25000) };
   onConn(conn);
   conn.on('open', () => conn.send({ t:'invite', from:{ name:myName, code:myCode }, to:{ name:fn }, spawn:sp }));
 }
@@ -7101,37 +7107,45 @@ goBtn.addEventListener('click', () => {
   startConnect(fn, 'f35jet-' + fc);
 });
 const ipPid = ip => 'f35ip-' + ip.split('.').map(n => +n).join('-');
-/* ═══ رمز دعوة عالمي مختصر عبر PeerJS ═══
-   ننسخ الرمز فقط؛ لا ننشئ رابطاً ولا نفتح اللعبة أو المتصفح. */
+/* ═══ رابط دعوة عالمي عبر PeerJS ═══
+   ينسخ رابط اللعبة مع رمز الدعوة واسم المضيف. فتح الرابط لا يبدأ اللعب ولا الاتصال تلقائياً؛ الانضمام يدوي من زر «ابدأ». */
 const hst = document.createElement('style');
 hst.textContent = '#startScreen #mpHostBtn{ margin-top:0; padding:11px 30px; font-size:clamp(14px,4.2vw,18px); background:linear-gradient(180deg,#bfe3ff 0%,#3f9cf0 55%,#1f66b8 100%); box-shadow:0 8px 24px rgba(60,150,240,.4); }';
 document.head.appendChild(hst);
 const hbtn = document.createElement('button');
 hbtn.id = 'mpHostBtn';
-hbtn.textContent = '📋 نسخ رمز الدعوة العالمي';
+hbtn.textContent = '🔗 نسخ رابط الدعوة العالمي';
 startBtn.after(hbtn); // رمز مستقل للنسخ؛ لا يفتح أي رابط
 async function shareInvite(){
   const code = String(myCode || '').toUpperCase();
   const playerName = String(myName || nameIn.value || 'طيار').trim().slice(0,14);
-  const inviteToken = code + '|' + encodeURIComponent(playerName);
-  if(!peerOpen){ toast('⏳ انتظر حتى يظهر «متصل» ثم انسخ الرمز'); return; }
   if(!/^[A-Z0-9]{6}$/.test(code)){ toast('⚠️ رمز الدعوة غير جاهز؛ انتظر اتصال الشبكة'); return; }
+  if(location.protocol !== 'https:' || !location.hostname || location.hostname === 'localhost'){
+    toast('⚠️ افتح اللعبة من رابطها المنشور على الإنترنت أولاً؛ بعدها انسخ رابط الدعوة');
+    return;
+  }
+  if(!peerOpen){ toast('⏳ انتظر حتى تظهر حالة «متصل» ثم انسخ رابط الدعوة'); return; }
+  const u = new URL(location.pathname, location.origin);
+  u.search = ''; u.hash = '';
+  u.searchParams.set('join', code);
+  u.searchParams.set('name', playerName);
+  const inviteUrl = u.toString();
   try{
     if(navigator.clipboard && navigator.clipboard.writeText){
-      await navigator.clipboard.writeText(inviteToken);
-      toast('✅ تم نسخ الرمز مع اسمك: ' + playerName);
+      await navigator.clipboard.writeText(inviteUrl);
+      toast('✅ تم نسخ رابط الدعوة العالمي — أرسله لأي شخص، ولا يحتاج حساب GitHub');
       return;
     }
   }catch(e){}
   try{
     const a = document.createElement('textarea');
-    a.value = inviteToken; a.setAttribute('readonly','');
-    a.style.cssText='position:fixed;left:8px;top:8px;width:95vw;height:55px;z-index:999999;background:#fff;color:#111;padding:8px;font-size:20px;';
+    a.value = inviteUrl; a.setAttribute('readonly','');
+    a.style.cssText='position:fixed;left:8px;top:8px;width:95vw;height:70px;z-index:999999;background:#fff;color:#111;padding:8px;font-size:15px;';
     document.body.appendChild(a); a.focus(); a.select(); a.setSelectionRange(0, a.value.length);
     const copied = document.execCommand('copy'); a.remove();
-    if(copied){ toast('✅ تم نسخ الرمز مع اسمك: ' + playerName); return; }
+    if(copied){ toast('✅ تم نسخ رابط الدعوة العالمي — لا يحتاج المدعو حساب GitHub'); return; }
   }catch(e){}
-  window.prompt('انسخ رمز الدعوة مع اسم اللاعب:', inviteToken);
+  window.prompt('انسخ رابط الدعوة العالمي وأرسله لصديقك:', inviteUrl);
 }
 hbtn.addEventListener('click', shareInvite);
 const aiInviteBtn = document.createElement('button');
@@ -7193,32 +7207,32 @@ document.getElementById('githubHelpClose').addEventListener('click', () => { git
 githubHelpModal.addEventListener('click', e => { if(e.target === githubHelpModal) githubHelpModal.hidden = true; });
 document.addEventListener('keydown', e => { if(e.key === 'Escape' && githubHelpModal) githubHelpModal.hidden = true; });
 
-/* رابط الدعوة العالمي: يفتح القائمة الرئيسية فقط.
-   لا نملأ خانات الصديق ولا نحفظ بيانات الدعوة تلقائياً؛ اللاعب يكتب الاسم
-   ويلصق/يدخل رابط الدعوة بنفسه داخل شاشة «اللعب مع الأصدقاء»، ثم يضغط «ابدأ».
-   دعوات AI المخصصة تحتفظ بسلوكها المنفصل. */
+/* رابط الدعوة العالمي:
+   لا يبدأ اللعب ولا الاتصال تلقائياً عند فتح صفحة اللعبة.
+   اللاعب يلصق رابط الدعوة بنفسه في خانة الرابط ثم يضغط زر الانضمام.
+   تبقى دعوات AI منفصلة كما كانت. */
 const inviteParams = new URLSearchParams(location.search);
 const incomingCode = (inviteParams.get('join') || '').toUpperCase().replace(/[^A-Z0-9]/g,'');
 const incomingName = (inviteParams.get('name') || '').slice(0,14);
-if(/^[A-Z0-9]{6}$/.test(incomingCode) && incomingCode !== myCode){
-  const isAiInvite = inviteParams.get('ai') === '1' && !!assignedAgentName;
-  if(isAiInvite){
-    const savedHostName = incomingName || 'صديق';
-    const savedInviteLink = location.href;
-    fNameIn.value = savedHostName;
-    fLinkIn.value = savedInviteLink;
-    window._pendingAiJoin = { hostName:savedHostName, code:incomingCode, agentName:assignedAgentName };
-    setTimeout(() => {
-      panel.classList.remove('hidden');
-      setMsg('🤖 رابط AI جاهز — اسمك داخل المباراة: ' + assignedAgentName + ' · جارٍ الاتصال بالمضيف تلقائياً', 'ok');
-    }, 900);
-  } else {
-    // امسح أي بيانات دعوة سابقة حتى لا تظهر تلقائياً في الخانات.
-    LS.set('f35_fname', '');
-    LS.set('f35_flink', '');
-    fNameIn.value = '';
-    fLinkIn.value = '';
-  }
+if(/^[A-Z0-9]{6}$/.test(incomingCode) && incomingCode !== myCode && inviteParams.get('ai') === '1' && assignedAgentName){
+  const savedHostName = incomingName || 'صديق';
+  const savedInviteLink = location.href;
+  fNameIn.value = savedHostName;
+  fLinkIn.value = savedInviteLink;
+  window._pendingAiJoin = { hostName:savedHostName, code:incomingCode, agentName:assignedAgentName };
+  setTimeout(() => {
+    panel.classList.remove('hidden');
+    setMsg('🤖 رابط AI جاهز — اسمك داخل المباراة: ' + assignedAgentName + ' · جارٍ الاتصال بالمضيف تلقائياً', 'ok');
+  }, 900);
+} else if(/^[A-Z0-9]{6}$/.test(incomingCode) && incomingCode !== myCode){
+  // الدعوة العادية: جهّز بيانات المضيف فقط، ولا تتصل تلقائياً.
+  // اللاعب يختار اسمه ثم يضغط «ابدأ» بنفسه؛ اللعب الفردي يبقى متاحاً.
+  setTimeout(() => {
+    fNameIn.value = incomingName || 'صديق';
+    fLinkIn.value = location.href;
+    panel.classList.remove('hidden');
+    setMsg('🔗 وصلت دعوة من ' + (incomingName || 'صديق') + ' — اضغط «ابدأ» للانضمام، أو ارجع للعب الفردي', 'ok');
+  }, 900);
 }
 
 /* أجنحة نسخة الصديق: نربطها بنفس مواقعها في الطائرة الأصلية */
