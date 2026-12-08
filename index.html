@@ -947,7 +947,7 @@
 </div>
 <div id="lockBox"><div class="corner cTL"></div><div class="corner cTR"></div><div class="corner cBL"></div><div class="corner cBR"></div></div>
 <div id="ammoHUD">
-  <span id="ammoMsl">🚀 1/2</span>
+  <span id="ammoMsl">🚀 1/3</span>
   <span id="ammoGun">🔫 60/200</span>
   <span id="ammoFlare">✨ 1/3</span>
 </div>
@@ -1017,8 +1017,9 @@
   </div>
 </div>
 
-<div class="screen" id="startScreen">
-  <h1>✈️ الطائرة المقاتلة F-35</h1>
+<div id="publishModal" role="dialog" aria-modal="true" aria-label="خيارات نشر اللعبة" hidden>
+  <div class="publishModalCard">
+    <button type="button" id="closePublishBtn" aria-label="إغلاق">✕</button>
   <p class="publishIntro">انشر لعبتك مجاناً على الإنترنت، ثم شارك رابطها مع أصدقائك أو نماذج الذكاء الاصطناعي عبر GitHub Pages أو Netlify.</p>
   <div id="publishLinks" aria-label="روابط نشر اللعبة">
     <div class="githubPublishRow">
@@ -1041,6 +1042,12 @@
       <p>بعدها يمكنك فتح الرابط من هاتفك أو إرساله لأصدقائك.</p>
     </div>
   </div>
+  </div>
+</div>
+
+<div class="screen" id="startScreen">
+  <h1>✈️ الطائرة المقاتلة F-35</h1>
+  <button type="button" id="openPublishBtn">🌐 خيارات نشر اللعبة</button>
   <button id="startBtn">ابدأ الطيران</button>
   <p class="hint">
     اسحب يسارًا للطيران · اسحب يمينًا للكاميرا<br>
@@ -2169,7 +2176,7 @@ const AXIS_FWD = new THREE.Vector3(0,0,-1);
 let canopyMesh = null;
 let flameGroup = null, flameSprites = [], flameScale = 0;
 let nozzleGroup = null, nozzleGlowMat = null, nozzleOpen = 0.8, nozPetalGeo = null, nozRim = null, nozGlowDisc = null;
-let wingMslMeshes = [null,null], wingMslHide = [0,0], wingMslNext = 1, wingMslHas = [true,true], lastWingSide = 1;
+let wingMslMeshes = [null,null], wingMslHide = [0,0], wingMslNext = 1, wingMslHas = [[true,true],[true,true]], lastWingSide = 1;
 let muzzleFlash = null, muzzleFlashTimer = 0;
 const GUN_MUZZLE_LOCAL = { x:0, y:0.02, z:-7.4 };
 let wingLeftMesh = null, wingRightMesh = null;
@@ -2289,7 +2296,10 @@ function updateDamageParticles(dt){
       const bulletSmoke = d.smokeKind === 'bullet';
       sz = d.size * (1 + lifeT*(missileSmoke ? 1.45 : bulletSmoke ? 0.25 : (d.smokeColor ? (d.smokeColor > 0.7 ? 1.9 : 1.25) : 2.2)));
       const fadeStart = missileSmoke ? 0.84 : bulletSmoke ? 0.30 : (d.smokeColor ? 0.72 : 0.6);
-      const fade = lifeT > fadeStart ? (1 - (lifeT-fadeStart)/(1-fadeStart)) : 1.0;
+      const fadeProgress = lifeT > fadeStart ? Math.min(1, (lifeT-fadeStart)/(1-fadeStart)) : 0;
+      const fade = 1 - fadeProgress;
+      /* كل الدخان ينكمش تدريجياً مع التلاشي حتى يختفي، بدلاً من أن يتوقف فجأة */
+      sz *= Math.max(0.001, 1 - fadeProgress);
       const g0 = d.smokeColor != null ? d.smokeColor : (0.10 + lifeT*0.55);
       r = g0 * 0.96 * fade; g = g0 * 0.98 * fade; b = Math.min(1,g0 * (d.smokeColor > 0.7 ? 1.08 : 1.05)) * fade;
     }
@@ -2628,35 +2638,40 @@ function updateActiveBreaks(dt){
     flameSprites.push({ sprite, mat, baseSize, baseOpacity: mat.opacity, baseColor: col.clone(), t });
   }
   planeInner.add(flameGroup);
-  // صاروخان متماثلان: واحد أسفل كل جناح، بمحاذاة محور الطائرة وعلى حامل واضح.
+  // أربعة صواريخ صغيرة: صاروخان متجاوران أسفل كل جناح، وكل صاروخ له حامل مستقل.
   { const mBody = LM({ color: 0xd9e0e5, specular: 0x9aa7b3, shininess: 82 });
     const mDark = LM({ color: 0x343b43, specular: 0x777f88, shininess: 48 });
     const mRed  = LM({ color: 0xb8322c, specular: 0x555555, shininess: 35 });
     const pylonM = LM({ color: 0x59636d, specular: 0x808890, shininess: 45 });
     for(const side of [-1, 1]){
       const rack = new THREE.Group();
-      const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.30,0.48,0.82), pylonM);
-      pylon.position.set(0,0.22,0.16); rack.add(pylon);
-      const missile = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.135,0.135,3.00,16), mBody);
-      body.rotation.x = Math.PI/2; missile.add(body);
-      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.135,0.66,16), mDark);
-      nose.rotation.x = -Math.PI/2; nose.position.z = -1.82; missile.add(nose);
-      const noseBand = new THREE.Mesh(new THREE.CylinderGeometry(0.139,0.139,0.09,16), mRed);
-      noseBand.rotation.x = Math.PI/2; noseBand.position.z = -1.28; missile.add(noseBand);
-      const rearBand = new THREE.Mesh(new THREE.CylinderGeometry(0.145,0.145,0.11,16), mDark);
-      rearBand.rotation.x = Math.PI/2; rearBand.position.z = 1.20; missile.add(rearBand);
-      const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.12,0.22,12), mDark);
-      nozzle.rotation.x = Math.PI/2; nozzle.position.z = 1.58; missile.add(nozzle);
-      for(let k=0;k<4;k++){
-        const finRoot = new THREE.Group(); finRoot.position.set(0,0,1.05); finRoot.rotation.z = k*Math.PI/2;
-        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.58,0.045,0.42), mDark);
-        fin.position.x = 0.23; finRoot.add(fin); missile.add(finRoot);
+      for(let slot=0;slot<2;slot++){
+        const mount = new THREE.Group();
+        const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.20,0.30,0.58), pylonM);
+        pylon.position.set(0,0.16,0.10); mount.add(pylon);
+        const missile = new THREE.Group();
+        const body = new THREE.Mesh(new THREE.CylinderGeometry(0.085,0.085,1.92,14), mBody);
+        body.rotation.x = Math.PI/2; missile.add(body);
+        const nose = new THREE.Mesh(new THREE.ConeGeometry(0.085,0.42,14), mDark);
+        nose.rotation.x = -Math.PI/2; nose.position.z = -1.16; missile.add(nose);
+        const noseBand = new THREE.Mesh(new THREE.CylinderGeometry(0.088,0.088,0.065,14), mRed);
+        noseBand.rotation.x = Math.PI/2; noseBand.position.z = -0.82; missile.add(noseBand);
+        const rearBand = new THREE.Mesh(new THREE.CylinderGeometry(0.092,0.092,0.075,14), mDark);
+        rearBand.rotation.x = Math.PI/2; rearBand.position.z = 0.78; missile.add(rearBand);
+        const nozzle = new THREE.Mesh(new THREE.CylinderGeometry(0.055,0.075,0.14,10), mDark);
+        nozzle.rotation.x = Math.PI/2; nozzle.position.z = 1.00; missile.add(nozzle);
+        for(let k=0;k<4;k++){
+          const finRoot = new THREE.Group(); finRoot.position.set(0,0,0.70); finRoot.rotation.z = k*Math.PI/2;
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.34,0.032,0.25), mDark);
+          fin.position.x = 0.14; finRoot.add(fin); missile.add(finRoot);
+        }
+        missile.position.set(0,-0.015,-0.035); mount.add(missile);
+        mount.position.set((slot===0?-0.27:0.27),-0.01,slot===0?0.16:-0.48);
+        rack.add(mount);
+        wingMslMeshes[side > 0 ? 1 : 0] = rack;
       }
-      missile.position.set(0,-0.03,-0.08); rack.add(missile);
-      rack.position.set(side*3.78,-0.46,0.12);
+      rack.position.set(side*3.78,-0.43,0.12);
       planeInner.add(rack);
-      wingMslMeshes[side > 0 ? 1 : 0] = rack;
     }
   }
   planeInner.scale.setScalar(PLANE_SCALE);
@@ -3266,16 +3281,22 @@ function updateAmmoHUD(){
 
 
 function updateWingMissiles(dt){
-  const desired = Math.min(2, missileReady + missileReserve);
-  let count = (wingMslHas[0]?1:0) + (wingMslHas[1]?1:0);
+  const desired = Math.min(4, missileReady + missileReserve);
+  let count = wingMslHas[0].filter(Boolean).length + wingMslHas[1].filter(Boolean).length;
   for(let k=0;k<2;k++) wingMslHide[k] = Math.max(0, wingMslHide[k] - dt);
-  for(let k=0;k<2;k++){ // إعادة تعبئة الجناح الفارغ بعد وقت التحميل
-    if(!wingMslHas[k] && wingMslHide[k] <= 0 && count < desired){ wingMslHas[k] = true; count++; }
-  }
-  for(let k=1;k>=0 && count > desired;k--){ if(wingMslHas[k]){ wingMslHas[k] = false; count--; } }
   for(let k=0;k<2;k++){
-    const g = wingMslMeshes[k]; if(!g) continue;
-    g.visible = wingMslHas[k] && (k===0 ? wingLeftIntact : wingRightIntact);
+    if(wingMslHide[k] <= 0 && count < desired){
+      for(let slot=0;slot<2 && count<desired;slot++) if(!wingMslHas[k][slot]){ wingMslHas[k][slot]=true; count++; }
+    }
+  }
+  for(let k=1;k>=0 && count>desired;k--){
+    for(let slot=1;slot>=0 && count>desired;slot--) if(wingMslHas[k][slot]){ wingMslHas[k][slot]=false; count--; }
+  }
+  for(let k=0;k<2;k++){
+    const g=wingMslMeshes[k]; if(!g) continue;
+    const intact = k===0 ? wingLeftIntact : wingRightIntact;
+    g.visible = intact;
+    for(let slot=0;slot<2;slot++) if(g.children[slot]) g.children[slot].visible = intact && wingMslHas[k][slot];
   }
 }
 function updateWeaponReload(dt){
@@ -3319,7 +3340,7 @@ const MISSILE_TURN = 3.6;
 const LOCK_TIME = 1.35;
 const LOCK_FOV = 0.38;
 const LOCK_MAX_DIST = 2000; /* 2 كم */
-const MISSILE_RESERVE_MAX = 2; /* مخزن: 2 + 1 جاهز = 3 إجمالي */
+const MISSILE_RESERVE_MAX = 3; /* مخزن: 3 + 1 جاهز */
 let missileReady = 1;   /* 0 أو 1 — الجاهز للإطلاق */
 let missileReserve = MISSILE_RESERVE_MAX;
 let missileReloading = false;
@@ -3440,7 +3461,8 @@ function hideMissile(idx){
   _dummy.position.set(0,-10000,0); _dummy.scale.set(0,0,0); _dummy.quaternion.identity();
   _dummy.updateMatrix(); missileMesh.setMatrixAt(idx, _dummy.matrix); missileFlameMesh.setMatrixAt(idx, _dummy.matrix); missileFlameMesh.instanceMatrix.needsUpdate = true;
 }
-let missileLaunchSide = -1; // يتناوب الصاروخ بين الحامل الأيسر والأيمن
+let missileLaunchSide = -1; // يتناوب إطلاق صاروخ واحد بين الجناحين
+let lastMissileLaunchSlot = 0;
 function spawnMissile(){
   // كل ضغطة تطلق صاروخاً واحداً فقط من أحد الجناحين.
   if(missileFree.length < 1 || missileCooldown > 0 || missileReady <= 0) return false;
@@ -3453,15 +3475,18 @@ function spawnMissile(){
   if(missileReserve > 0){ missileReloading = true; missileReloadT = MISSILE_RELOAD_TIME; }
   const side = missileLaunchSide;
   const rackIndex = side < 0 ? 0 : 1;
+  const launchSlot = wingMslHas[rackIndex].findIndex(Boolean);
+  if(launchSlot < 0) return false;
+  lastMissileLaunchSlot = launchSlot;
   missileLaunchSide *= -1;
-  wingMslHas[rackIndex] = false;
+  wingMslHas[rackIndex][launchSlot] = false;
   wingMslHide[rackIndex] = MISSILE_RELOAD_TIME + 0.45;
   updateWingMissiles(0);
   const forward = new THREE.Vector3(0,0,-1).applyQuaternion(plane.quat).normalize();
   const right = new THREE.Vector3(1,0,0).applyQuaternion(plane.quat).normalize();
   {
     const idx = missileFree.pop();
-    _spawnOffset.set(side*3.78*PLANE_SCALE,-0.58*PLANE_SCALE,0.05*PLANE_SCALE).applyQuaternion(plane.quat);
+    _spawnOffset.set(side*(3.78 + (launchSlot===0?-0.27:0.27))*PLANE_SCALE,-0.53*PLANE_SCALE,(launchSlot===0?0.28:-0.36)*PLANE_SCALE).applyQuaternion(plane.quat);
     _spawnStart.copy(plane.pos).add(_spawnOffset);
     _mslDir.copy(forward).addScaledVector(right,side*0.012).normalize();
     _mslQuat.setFromUnitVectors(AXIS_FWD,_mslDir);
@@ -3522,7 +3547,7 @@ function onMissileHitRemote(){
     if(window.mpForceRemoteWings) window.mpForceRemoteWings(_kind);
     if(window.mpSendMissileHit) window.mpSendMissileHit(_kind);
   }
-  if(window.mpOnMyHit) window.mpOnMyHit();
+  // رسالة mw/mk وحدها تتولى تطبيق الضرر على الهدف؛ لا نرسل ضربة عامة ثانية.
 }
 function forceMissileDestroyPlane(){
   try{ spawnExplosion(plane.pos.x, plane.pos.y, plane.pos.z, 55, 2.8); playExplosionSound(); }catch(e){}
@@ -3689,6 +3714,90 @@ function updateDetachedPlaneParts(dt){
     d.vel.y-=13.5*dt; d.object.position.addScaledVector(d.vel,dt);
     d.object.rotation.x+=d.spin.x*dt; d.object.rotation.y+=d.spin.y*dt; d.object.rotation.z+=d.spin.z*dt;
   }
+}
+
+/* ═══ انفجار الطائرة بالكامل: تفتيت الهيكل وحطام مشتعل ═══ */
+const aircraftWreckage = [];
+let aircraftBlast = null;
+const wreckGeo = new THREE.TetrahedronGeometry(1, 0);
+const wreckMats = [
+  new THREE.MeshStandardMaterial({color:0x424a53,metalness:.78,roughness:.42}),
+  new THREE.MeshStandardMaterial({color:0x777d82,metalness:.7,roughness:.5}),
+  new THREE.MeshStandardMaterial({color:0x252b32,metalness:.62,roughness:.58}),
+  new THREE.MeshStandardMaterial({color:0x9a9181,metalness:.65,roughness:.5})
+];
+const wreckFireMat = new THREE.MeshBasicMaterial({color:0xff6a16,transparent:true,opacity:.92,blending:THREE.AdditiveBlending,depthWrite:false});
+const wreckCoreMat = new THREE.MeshBasicMaterial({color:0xffd27a,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false});
+function spawnAircraftDestruction(){
+  const center = plane.pos.clone();
+  const forward = new THREE.Vector3(0,0,-1).applyQuaternion(plane.quat);
+  const right = new THREE.Vector3(1,0,0).applyQuaternion(plane.quat);
+  const up = new THREE.Vector3(0,1,0).applyQuaternion(plane.quat);
+  try{ spawnExplosion(center.x,center.y,center.z,Math.min(220,explFree.length),3.4); }catch(e){}
+  if(aircraftBlast){ scene.remove(aircraftBlast); aircraftBlast=null; }
+  const blast = new THREE.Mesh(new THREE.SphereGeometry(1,16,12),new THREE.MeshBasicMaterial({color:0xff7626,transparent:true,opacity:.82,blending:THREE.AdditiveBlending,depthWrite:false}));
+  blast.position.copy(center); blast.scale.set(2,2,2); blast.renderOrder=8; scene.add(blast);
+  aircraftBlast={mesh:blast,life:1.25,maxLife:1.25};
+  for(let i=0;i<46;i++){
+    const mesh=new THREE.Mesh(wreckGeo,wreckMats[i%wreckMats.length]);
+    const spread=0.7+Math.random()*3.4;
+    const local=new THREE.Vector3((Math.random()-.5)*5.2,(Math.random()-.5)*1.7,(Math.random()-.5)*10.5);
+    const pos=center.clone().add(right.clone().multiplyScalar(local.x)).add(up.clone().multiplyScalar(local.y)).add(forward.clone().multiplyScalar(local.z));
+    mesh.position.copy(pos);
+    const k=(.35+Math.random()*1.15);
+    mesh.scale.set(k*(.6+Math.random()),k*(.45+Math.random()),k*(.7+Math.random()));
+    mesh.rotation.set(Math.random()*6,Math.random()*6,Math.random()*6);
+    scene.add(mesh);
+    const dir=new THREE.Vector3((Math.random()-.5)*1.5,.25+Math.random()*1.5,(Math.random()-.5)*1.5).normalize();
+    const vel=dir.multiplyScalar(18+Math.random()*66).add(forward.clone().multiplyScalar(plane.speed*.28));
+    const burning=i%3===0 || i%7===0;
+    let fire=null, core=null;
+    if(burning){
+      fire=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),wreckFireMat);
+      fire.scale.set(.22+Math.random()*.3,.48+Math.random()*.55,.22+Math.random()*.3);
+      scene.add(fire);
+      if(i%2===0){ core=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),wreckCoreMat); core.scale.set(.11,.3,.11); scene.add(core); }
+    }
+    aircraftWreckage.push({mesh,vel,spin:new THREE.Vector3((Math.random()-.5)*12,(Math.random()-.5)*12,(Math.random()-.5)*12),life:7+Math.random()*6,burn:burning?2.5+Math.random()*4:0,fire,core});
+  }
+}
+function updateAircraftDestruction(dt){
+  if(aircraftBlast){
+    const b=aircraftBlast; b.life-=dt;
+    const t=1-Math.max(0,b.life)/b.maxLife;
+    b.mesh.scale.setScalar(2+t*32);
+    b.mesh.material.opacity=Math.max(0,b.life/b.maxLife)*.82;
+    if(b.life<=0){scene.remove(b.mesh);b.mesh.geometry.dispose();b.mesh.material.dispose();aircraftBlast=null;}
+  }
+  for(let i=aircraftWreckage.length-1;i>=0;i--){
+    const d=aircraftWreckage[i]; d.life-=dt;
+    d.vel.y-=14*dt;
+    d.mesh.position.addScaledVector(d.vel,dt);
+    d.mesh.rotation.x+=d.spin.x*dt; d.mesh.rotation.y+=d.spin.y*dt; d.mesh.rotation.z+=d.spin.z*dt;
+    if(d.fire){
+      d.burn-=dt;
+      d.fire.position.copy(d.mesh.position).add(new THREE.Vector3(0,.45,0));
+      d.fire.scale.y=(.35+Math.random()*.22)*(d.burn>0?1:.3);
+      d.fire.material= wreckFireMat; d.fire.visible=d.burn>0;
+      if(d.core){d.core.position.copy(d.fire.position);d.core.visible=d.burn>0;}
+    }
+    const floor=Math.max(terrainHeight(d.mesh.position.x,d.mesh.position.z),WATER_LEVEL)+.35;
+    if(d.mesh.position.y<floor){
+      d.mesh.position.y=floor;
+      d.vel.y=Math.abs(d.vel.y)*.16; d.vel.x*=.62; d.vel.z*=.62;
+      d.spin.multiplyScalar(.72);
+      if(Math.abs(d.vel.y)<2.2){d.vel.set(0,0,0);d.spin.multiplyScalar(.88);}
+    }
+    if(d.life<=0){
+      scene.remove(d.mesh); if(d.fire)scene.remove(d.fire); if(d.core)scene.remove(d.core);
+      aircraftWreckage.splice(i,1);
+    }
+  }
+}
+function clearAircraftDestruction(){
+  for(const d of aircraftWreckage){scene.remove(d.mesh);if(d.fire)scene.remove(d.fire);if(d.core)scene.remove(d.core);}
+  aircraftWreckage.length=0;
+  if(aircraftBlast){scene.remove(aircraftBlast.mesh);aircraftBlast=null;}
 }
 function destroyTailFin(side, sync=true, hitPos=null){
   const idx = side === 'right' ? 1 : 0;
@@ -4808,6 +4917,8 @@ const _q1 = new THREE.Quaternion();
 const _q2 = new THREE.Quaternion();
 const _eulerTmp = new THREE.Euler();
 
+
+
 function updatePhysics(dt){
   const p = plane;
   if(!p.alive) return;
@@ -5464,7 +5575,7 @@ function crash(reason){
   catch(finishErr){ console.warn('F-35 match-finish hook failed:', finishErr); }
   cameraShake = 2.5;
   firingHeld = false;
-  try{ spawnExplosion(plane.pos.x, plane.pos.y, plane.pos.z, 50, 2.5); }catch(explosionErr){ console.warn('F-35 explosion failed:', explosionErr); }
+  try{ spawnAircraftDestruction(); }catch(explosionErr){ console.warn('F-35 aircraft destruction effect failed:', explosionErr); }
   try{ playExplosionSound(); }catch(soundErr){ console.warn('F-35 explosion sound failed:', soundErr); }
   plane.crashQuat.copy(plane.quat);
   planeGroup.visible = false;
@@ -5760,7 +5871,7 @@ function fireMissileAction(){
         const _singleForward = new THREE.Vector3(0,0,-1).applyQuaternion(plane.quat).normalize();
         const _singleRight = new THREE.Vector3(1,0,0).applyQuaternion(plane.quat).normalize();
         const _singleSide = -missileLaunchSide; // نفس جهة الصاروخ الذي أُطلق للتو
-        _spawnOffset.set(_singleSide*3.78*PLANE_SCALE,-0.58*PLANE_SCALE,0.05*PLANE_SCALE).applyQuaternion(plane.quat);
+        _spawnOffset.set(_singleSide*(3.78 + (lastMissileLaunchSlot===0?-0.27:0.27))*PLANE_SCALE,-0.53*PLANE_SCALE,(lastMissileLaunchSlot===0?0.28:-0.36)*PLANE_SCALE).applyQuaternion(plane.quat);
         _spawnStart.copy(plane.pos).add(_spawnOffset);
         _mslDir.copy(_singleForward).addScaledVector(_singleRight,_singleSide*0.012).normalize();
         window.mpSendMissileLaunch(_spawnStart.x,_spawnStart.y,_spawnStart.z,_mslDir.x,_mslDir.y,_mslDir.z);
@@ -6093,6 +6204,7 @@ function resetGame(){
   plane.crashQuat.identity();
   for(let di=engineDebris.length-1;di>=0;di--){ scene.remove(engineDebris[di].mesh); engineDebris.splice(di,1); }
   for(let di=detachedPlaneParts.length-1;di>=0;di--){ scene.remove(detachedPlaneParts[di].object); detachedPlaneParts.splice(di,1); }
+  clearAircraftDestruction();
   if(nozzleGroup) nozzleGroup.visible = true; if(nozzleBaseMesh) nozzleBaseMesh.visible = true;
   if(flameGroup) flameGroup.visible = true;
   if(nozzleGlowMat) nozzleGlowMat.opacity = 0.2;
@@ -6126,6 +6238,7 @@ function resetGame(){
   window._beingLocked = false; window._missileIncoming = false;
   missileReady = 1; missileReserve = MISSILE_RESERVE_MAX;
   missileReloading = false; missileReloadT = 0;
+  wingMslHas = [[true,true],[true,true]]; wingMslHide = [0,0]; updateWingMissiles(0);
   flareReady = 1; flareReserve = FLARE_RESERVE_MAX;
   flareReloading = false; flareReloadT = 0;
   magAmmo = MAG_SIZE;
@@ -6286,6 +6399,7 @@ function animate(now){
   updateDamageParticles(dt);
   updateEngineDebris(dt);
   updateDetachedPlaneParts(dt);
+  updateAircraftDestruction(dt);
   updateAtmosphere();
   soundTimer -= dt;
   if(soundTimer <= 0){ soundTimer = 0.08; updateEngineSound(); }
@@ -6400,6 +6514,11 @@ setTimeout(onResize, 300);
 <style id="publishMenuUpdate">
   /* إخفاء العناصر التي حددها المستخدم بالدائرة الحمراء */
   #startScreen h1, #startScreen .hint, #pfStats { display:none !important; }
+  #openPublishBtn{ width:min(360px,90vw); padding:12px 18px; margin:0 auto 2px; border:1px solid rgba(160,220,255,.5); border-radius:14px; color:#fff; font-size:16px; font-weight:800; background:linear-gradient(180deg,#3d91dc,#174c91); box-shadow:0 6px 18px rgba(0,0,0,.25); }
+  #publishModal[hidden]{ display:none !important; }
+  #publishModal{ position:fixed; inset:0; z-index:145; display:flex; align-items:center; justify-content:center; padding:18px; box-sizing:border-box; background:rgba(2,8,18,.82); backdrop-filter:blur(7px); }
+  .publishModalCard{ position:relative; width:min(430px,94vw); padding:46px 18px 22px; border:1px solid rgba(100,190,255,.35); border-radius:22px; background:linear-gradient(160deg,#142b49,#07182e); box-shadow:0 18px 55px rgba(0,0,0,.55); display:flex; flex-direction:column; align-items:center; gap:8px; }
+  #closePublishBtn{ position:absolute; top:10px; left:10px; width:34px; height:34px; border:1px solid rgba(255,255,255,.22); border-radius:50%; color:#fff; background:#344b68; font-size:18px; }
   #startScreen{ gap:12px; padding:24px 16px 28px; }
   #startScreen > :first-child{ margin-top:12px; }
   #startScreen .publishIntro{ max-width:390px; margin:10px auto 2px; padding:12px 16px;
@@ -6528,7 +6647,10 @@ window.mpOnMyHit = function(dmg, hx, hy, hz){
   if(typeof dmg === 'number') showDmgNum(hx, hy, hz, _d, false);
   lastMyHit = performance.now();
   hitMarkEl.style.opacity = 1; clearTimeout(hitMarkT); hitMarkT = setTimeout(() => { hitMarkEl.style.opacity = 0; }, 120);
-  const c = mp.conn; if(c && c.open){ try{ c.send({ t:'h', d:_d }); }catch(e){} }
+  const c = mp.conn; if(c && c.open){
+    const target = String(c.peer || '').replace(/^f35jet-/, '');
+    try{ c.send({ t:'h', d:_d, from:myCode, to:target }); }catch(e){}
+  }
 };
 window.mpRemote = { alive:false, x:0, y:0, z:0, qx:0, qy:0, qz:0, qw:1 };
 window.mpForceRemoteWings = function(kind){
@@ -6541,7 +6663,6 @@ window.mpSendMissileHit = function(kind){
   const c = mp.conn;
   if(c && c.open){
     try{ c.send({ t:'mw', k: kind || 'b' }); }catch(e){}
-    if(!kind || kind === 'b'){ try{ c.send({ t:'h', d: 25 }); }catch(e){} }
   }
 };
 window.mpSendMissileKill = function(){
@@ -6620,26 +6741,32 @@ $('mpPaste').addEventListener('click', async () => {
 });
 function setMsg(t, cls){ msgEl.textContent = t; msgEl.className = cls || ''; }
 function readInviteLink(raw){
-  const value = String(raw || '').trim();
+  // تنظيف الأحرف الخفية التي تضيفها تطبيقات المحادثة
+  const value = String(raw || '').replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g, '').trim();
   if(!value) return null;
-  // الصيغة الجديدة: CODE|اسم اللاعب (الاسم مشفّر حتى يدعم العربية والرموز).
+  const okCode = c => /^[A-Z0-9]{6}$/.test(c);
+  // 1) أي نص فيه join=CODE: رابط كامل، أو رسالة محادثة تحتوي الرابط، أو رابط مقصوص
+  const jm = value.match(/(?:^|[?&#\s])join=([^&#\s]*)/i);
+  if(jm){
+    const code = jm[1].toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if(okCode(code)){
+      const nm = value.match(/(?:^|[?&#\s])name=([^&#\s]*)/i);
+      let name = nm ? nm[1].replace(/\+/g, ' ') : '';
+      try{ name = decodeURIComponent(name); }catch(e){}
+      return { code, name:name.trim().slice(0,14) };
+    }
+  }
+  // 2) الصيغة القديمة CODE|الاسم
   const sep = value.indexOf('|');
   if(sep >= 0){
     const code = value.slice(0, sep).trim().toUpperCase();
     let name = value.slice(sep + 1).trim();
     try{ name = decodeURIComponent(name); }catch(e){}
-    name = name.trim().slice(0,14);
-    if(/^[A-Z0-9]{6}$/.test(code)) return { code, name };
+    if(okCode(code)) return { code, name:name.trim().slice(0,14) };
   }
-  // توافق مع روابط الدعوة القديمة.
-  try{
-    const u = new URL(value);
-    const code = (u.searchParams.get('join') || '').toUpperCase().replace(/[^A-Z0-9]/g,'');
-    const name = (u.searchParams.get('name') || '').trim().slice(0,14);
-    if(/^[A-Z0-9]{6}$/.test(code)) return { code, name };
-  }catch(e){}
-  const code = value.toUpperCase().replace(/[^A-Z0-9]/g,'');
-  if(/^[A-Z0-9]{6}$/.test(code)) return { code, name:'' };
+  // 3) الرمز وحده (يُسمح بمسافات أو شرطات)
+  const bare = value.replace(/[\s\-_]/g, '').toUpperCase();
+  if(okCode(bare)) return { code:bare, name:'' };
   return null;
 }
 // عند إدخال/لصق الرمز، املأ اسم صاحب الدعوة تلقائياً.
@@ -6682,6 +6809,22 @@ function drawLabel(text){
 
 /* ═══ الشبكة (PeerJS: اتصال مباشر بين الجهازين) ═══ */
 let peer = null, peerOpen = false, retryT = null;
+let idTries = 0;
+const TAB_ID = Math.random().toString(36).slice(2);
+function touchCodeLock(){ LS.set('f35_code_lock', JSON.stringify({ code:myCode, tab:TAB_ID, ts:Date.now() })); }
+function codeLockedByOtherTab(){
+  try{ const o = JSON.parse(LS.get('f35_code_lock') || 'null'); return !!(o && o.code === myCode && o.tab !== TAB_ID && Date.now() - o.ts < 7000); }catch(e){ return false; }
+}
+setInterval(() => { if(peerOpen) touchCodeLock(); }, 2500);
+/* خوادم الاتصال المباشر. إن بقي الاتصال يفشل بين شبكتين مختلفتين أضف خادم TURN خاصاً بك هنا،
+   مثال: { urls:'turn:your.server:3478', username:'user', credential:'pass' } */
+const EXTRA_ICE_SERVERS = [];
+const ICE_SERVERS = [
+  { urls:'stun:stun.l.google.com:19302' },
+  { urls:'stun:stun1.l.google.com:19302' },
+  { urls:'stun:global.stun.twilio.com:3478' },
+  { urls:['turn:eu-0.turn.peerjs.com:3478','turn:us-0.turn.peerjs.com:3478'], username:'peerjs', credential:'peerjsp' }
+].concat(EXTRA_ICE_SERVERS);
 function loadPeerLib(cb){
   if(typeof Peer !== 'undefined') return cb();
   const urls = ['https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js', 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js'];
@@ -6843,9 +6986,9 @@ function startPeer(){
     return;
   }
   setNet('🟡 جاري الاتصال بالشبكة…');
-  peer = new Peer('f35jet-' + myCode, { debug:0 });
+  peer = new Peer('f35jet-' + myCode, { debug:0, config:{ iceServers:ICE_SERVERS, sdpSemantics:'unified-plan' } });
   peer.on('open', () => {
-    peerOpen = true; setNet('🟢 متصل — صديقك يقدر يلاقيك');
+    peerOpen = true; idTries = 0; touchCodeLock(); setNet('🟢 متصل — صديقك يقدر يلاقيك');
     // الدعوات العادية لا تتصل تلقائياً؛ اللاعب يلصق الرابط ويضغط زر الانضمام بنفسه.
     // نُبقي سلوك دعوات AI كما كان.
     const pending = window._pendingAiJoin;
@@ -6858,16 +7001,22 @@ function startPeer(){
   peer.on('disconnected', () => { peerOpen = false; setNet('🟡 إعادة الاتصال…'); try{ peer.reconnect(); }catch(e){} });
   peer.on('error', err => {
     const t = err && err.type;
-    if(t === 'peer-unavailable'){ failHost('الصديق غير متصل الآن أو الرمز/الـIP غير صحيح'); return; }
+    if(t === 'peer-unavailable'){ failHost('صاحب الدعوة غير متصل الآن أو غيّر رمزه — اطلب منه فتح اللعبة ونسخ رابط جديد'); return; }
     peerOpen = false;
     if(t === 'unavailable-id'){
-      // إذا كان الرمز مستخدماً في تبويب آخر، أنشئ رمزاً جديداً تلقائياً
-      // حتى لا تبقى اللعبة عالقة في حالة عدم الاتصال.
       try{ peer.destroy(); }catch(e){}
-      myCode = genCode(); LS.set('f35_code', myCode);
-      const codeEl = $('mpCode'); if(codeEl) codeEl.textContent = myCode;
-      setNet('🟡 تم تحديث رمز الاتصال — إعادة المحاولة…');
-      retry(900); return;
+      // الرمز محجوز: إما تبويب آخر بنفس المتصفح (نستخدم رمزاً مؤقتاً لهذا التبويب دون حفظه)،
+      // أو جلسة قديمة لم يحرّرها الخادم بعد (بعد إغلاق/إعادة تحميل) — ننتظر ونعيد نفس الرمز كي لا تتعطل الروابط المرسلة.
+      const other = codeLockedByOtherTab();
+      if(other || ++idTries > 20){
+        myCode = genCode(); idTries = 0;
+        if(!other) LS.set('f35_code', myCode);
+        const codeEl = $('mpCode'); if(codeEl) codeEl.textContent = myCode;
+        setNet('🟡 تم تحديث رمز الاتصال — إعادة المحاولة…');
+        retry(900); return;
+      }
+      setNet('🟡 جاري استعادة رمزك… (' + idTries + ')');
+      retry(4000); return;
     }
     setNet('🔴 تعذر الاتصال — إعادة المحاولة'); retry(5000);
   });
@@ -6884,7 +7033,13 @@ function onData(conn, d){
   if(d.t === 'reject') return handleReject(conn, d);
   if(conn !== mp.conn) return;
   if(d.t === 's') handleState(d);
-  else if(d.t === 'h'){ const n = okNum(d.d) ? Math.min(100, Math.max(0, d.d)) : 20; damagePlayer(n); }
+  else if(d.t === 'h'){
+    // الضرر يُطبّق على صاحب الطائرة المستهدفة فقط، ولا نقبل رسالة مرتدة أو موجهة للاعب آخر.
+    if(d.from && d.from === myCode) return;
+    if(d.to && d.to !== myCode) return;
+    const n = okNum(d.d) ? Math.min(100, Math.max(0, d.d)) : 20;
+    damagePlayer(n);
+  }
   else if(d.t === 'mw'){ try{ forceBreakBothWings(d.k === 'l' || d.k === 'r' || d.k === 'tl' || d.k === 'tr' ? d.k : 'b'); }catch(e){} }
   else if(d.t === 'mk'){ try{ forceBreakBothWings('k'); }catch(e){} }
   else if(d.t === 'lk'){
@@ -7093,6 +7248,7 @@ function startConnect(fn, pid){
   const conn = peer.connect(pid, { reliable:false, serialization:'json' });   /* غير مرتبة: لا انتظار لحزمة ضائعة = لا تقطيع */
   mp.hostPending = { conn:conn, spawn:sp, name:fn, timer:setTimeout(() => failHost('انتهى وقت الاتصال — تأكد أن صاحب الدعوة فاتح اللعبة ومتصل بالإنترنت وأن الرابط صحيح'), 25000) };
   onConn(conn);
+  conn.on('iceStateChanged', st => { if(st === 'failed') failHost('تعذر الاتصال المباشر بين الجهازين بسبب قيود الشبكة — جرّب واي فاي أو شبكة بيانات مختلفة'); });
   conn.on('open', () => conn.send({ t:'invite', from:{ name:myName, code:myCode }, to:{ name:fn }, spawn:sp }));
 }
 goBtn.addEventListener('click', () => {
@@ -7127,7 +7283,7 @@ async function shareInvite(){
   const u = new URL(GLOBAL_GAME_URL);
   u.search = ''; u.hash = '';
   u.searchParams.set('join', code);
-  u.searchParams.set('name', playerName);
+  if(/^[A-Za-z0-9_-]{1,14}$/.test(playerName)) u.searchParams.set('name', playerName);  // الأسماء العربية تتحول لرموز % طويلة فلا تُضاف
   const inviteUrl = u.toString();
   try{
     if(navigator.clipboard && navigator.clipboard.writeText){
@@ -7196,6 +7352,10 @@ const MATCH_AI_KEY = 'f35_aiMatchHistoryV1';
 const MATCH_FRIEND_KEY = 'f35_friendMatchHistoryV1';
 
 /* نافذة شرح فتح اللعبة المنشورة على GitHub Pages */
+const publishModal = document.getElementById('publishModal');
+document.getElementById('openPublishBtn').addEventListener('click', () => { publishModal.hidden = false; });
+document.getElementById('closePublishBtn').addEventListener('click', () => { publishModal.hidden = true; });
+publishModal.addEventListener('click', e => { if(e.target === publishModal) publishModal.hidden = true; });
 const githubHelpModal = document.getElementById('githubHelpModal');
 document.getElementById('githubHelpBtn').addEventListener('click', () => { githubHelpModal.hidden = false; });
 document.getElementById('githubHelpClose').addEventListener('click', () => { githubHelpModal.hidden = true; });
@@ -7224,7 +7384,7 @@ if(/^[A-Z0-9]{6}$/.test(incomingCode) && incomingCode !== myCode && inviteParams
   // اللاعب يختار اسمه ثم يضغط «ابدأ» بنفسه؛ اللعب الفردي يبقى متاحاً.
   setTimeout(() => {
     fNameIn.value = incomingName || 'صديق';
-    fLinkIn.value = location.href;
+    fLinkIn.value = location.href; LS.set('f35_fname', fNameIn.value); LS.set('f35_flink', location.href);
     panel.classList.remove('hidden');
     setMsg('🔗 وصلت دعوة من ' + (incomingName || 'صديق') + ' — اضغط «ابدأ» للانضمام، أو ارجع للعب الفردي', 'ok');
   }, 900);
